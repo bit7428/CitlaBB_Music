@@ -1,0 +1,7 @@
+<Solution>
+  <Project Path="src/MusicPlayer.Domain/MusicPlayer.Domain.csproj" />
+  <Project Path="src/MusicPlayer.Application/MusicPlayer.Application.csproj" />
+  <Project Path="src/MusicPlayer.Infrastructure/MusicPlayer.Infrastructure.csproj" />
+  <Project Path="src/MusicPlayer.Desktop/MusicPlayer.Desktop.csproj" />
+  <Project Path="tests/MusicPlayer.Tests/MusicPlayer.Tests.csproj" />
+</Solution>
