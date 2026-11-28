@@ -1,0 +1,40 @@
+CREATE TABLE IF NOT EXISTS Playlists (
+    Id TEXT PRIMARY KEY NOT NULL,
+    Name TEXT NOT NULL CHECK(length(trim(Name)) > 0),
+    IsDefault INTEGER NOT NULL DEFAULT 0 CHECK(IsDefault IN (0,1))
+);
+CREATE UNIQUE INDEX IF NOT EXISTS SingleDefault ON Playlists(IsDefault) WHERE IsDefault = 1;
+CREATE TRIGGER IF NOT EXISTS KeepDefault BEFORE DELETE ON Playlists WHEN OLD.IsDefault = 1
+BEGIN SELECT RAISE(ABORT, 'protected default playlist'); END;
+CREATE TRIGGER IF NOT EXISTS KeepDefaultIdentity BEFORE UPDATE ON Playlists WHEN OLD.IsDefault = 1
+BEGIN SELECT RAISE(ABORT, 'protected default playlist'); END;
+CREATE TABLE IF NOT EXISTS Tracks (
+    Id INTEGER PRIMARY KEY,
+    Bvid TEXT NOT NULL,
+    Cid INTEGER NOT NULL,
+    Title TEXT NOT NULL,
+    UNIQUE(Bvid,Cid)
+);
+CREATE TABLE IF NOT EXISTS PlaylistItems (
+    PlaylistId TEXT NOT NULL REFERENCES Playlists(Id) ON DELETE CASCADE,
+    TrackId INTEGER NOT NULL REFERENCES Tracks(Id) ON DELETE CASCADE,
+    Position INTEGER NOT NULL,
+    PRIMARY KEY(PlaylistId,TrackId),
+    UNIQUE(PlaylistId,Position)
+);
+CREATE INDEX IF NOT EXISTS PlaylistItemsByTrack ON PlaylistItems(TrackId);
+CREATE TABLE IF NOT EXISTS Accounts (
+    Uid INTEGER PRIMARY KEY,
+    Name TEXT NOT NULL,
+    IsVip INTEGER NOT NULL,
+    ProtectedCookies BLOB NOT NULL
+);
+CREATE TABLE IF NOT EXISTS AppSettings (Key TEXT PRIMARY KEY NOT NULL, Value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS AudioCache (
+    AccountUid INTEGER NOT NULL REFERENCES Accounts(Uid),
+    TrackId INTEGER NOT NULL REFERENCES Tracks(Id) ON DELETE CASCADE,
+    Codec TEXT NOT NULL, Quality INTEGER NOT NULL, Bitrate INTEGER NOT NULL,
+    FileId TEXT NOT NULL UNIQUE,
+    OfflineAllowed INTEGER NOT NULL CHECK(OfflineAllowed = 1),
+    PRIMARY KEY(AccountUid,TrackId,Codec,Quality,Bitrate)
+);

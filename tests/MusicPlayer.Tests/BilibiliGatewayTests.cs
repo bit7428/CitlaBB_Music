@@ -32,7 +32,7 @@ public class BilibiliGatewayTests
     [InlineData(86038,QrState.Expired)]
     public async Task PollDistinguishesPendingAndExpired(int code, QrState state)
     {
-        using var gateway = With(r => Json($$"""{"code":0,"data":{"code":{{code}}}}"""));
+        using var gateway = With(r => Json($$$"""{"code":0,"data":{"code":{{{code}}}}}"""));
         Assert.Equal(state,(await gateway.PollAsync(new("key","unused"), Ct)).State);
     }
 
@@ -80,7 +80,7 @@ public class BilibiliGatewayTests
         using var gateway = With(r => Json(r.RequestUri!.AbsolutePath switch
         {
             "/x/web-interface/nav" => Nav,
-            "/x/web-interface/view" => $$"""{"code":0,"data":{"bvid":"BV17x411w7KC","title":"Title","rights":{"download":{{download}}},"pages":[{"cid":101},{"cid":202}]}}""",
+            "/x/web-interface/view" => $$$"""{"code":0,"data":{"bvid":"BV17x411w7KC","title":"Title","rights":{"download":{{{download}}}},"pages":[{"cid":101},{"cid":202}]}}""",
             "/x/player/wbi/playurl" => """{"code":0,"data":{"dash":{"video":[{"id":80}],"audio":[{"id":30280,"bandwidth":192000,"codecs":"mp4a.40.2","base_url":"https://example.org/a","backup_url":["https://example.org/b"]}],"flac":{"audio":{"id":30251,"bandwidth":1234567,"codecs":"fLaC","baseUrl":"https://example.org/f"}}}}}""",
             _ => throw new InvalidOperationException()
         }));
@@ -99,7 +99,7 @@ public class BilibiliGatewayTests
     [InlineData(-403,FailureKind.Denied)]
     public async Task ErrorsAreTypedAndRedacted(int code, FailureKind expected)
     {
-        using var gateway = With(r => Json($$"""{"code":{{code}},"message":"SESSDATA=secret"}"""));
+        using var gateway = With(r => Json($$$"""{"code":{{{code}}},"message":"SESSDATA=secret"}"""));
         var ex = await Assert.ThrowsAsync<GatewayException>(()=>gateway.DetailAsync(Alice,new(Track.Bvid,"a"),Ct));
         Assert.Equal(expected,ex.Kind);
         Assert.DoesNotContain("secret",ex.Message);

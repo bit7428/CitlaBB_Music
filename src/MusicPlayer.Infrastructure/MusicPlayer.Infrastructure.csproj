@@ -4,6 +4,9 @@
     
   </PropertyGroup>
   <ItemGroup>
+    <EmbeddedResource Include="StorageSchema.sql" />
+    <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
+    <PackageReference Include="SourceGear.sqlite3" Version="3.53.4" />
     <ProjectReference Include="../MusicPlayer.Application/MusicPlayer.Application.csproj" />
     <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.8" />
     <PackageReference Include="System.Security.Cryptography.ProtectedData" Version="10.0.8" />
