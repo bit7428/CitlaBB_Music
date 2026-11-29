@@ -61,10 +61,15 @@ public interface IAudioCacheStore
     Task ClearAsync(long uid, TrackRef track, CancellationToken ct);
 }
 
+public readonly record struct PlaybackTimeline(long MediaId, long PositionMs, long DurationMs, bool CanSeek);
+
 public interface IAudioPlayer
 {
     event Action<long, bool>? Finished;
     Task OpenAsync(long requestId, string location, CancellationToken ct);
+    PlaybackTimeline ReadTimeline();
+    void Seek(long mediaId, long positionMs);
+    void SetVolume(int volume);
     void Pause(bool paused);
     void Stop();
 }

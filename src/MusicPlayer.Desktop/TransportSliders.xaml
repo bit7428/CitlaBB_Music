@@ -1,0 +1,20 @@
+<UserControl x:Class="MusicPlayer.Desktop.TransportSliders"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+ <Grid Margin="0,8,0,0">
+  <Grid.ColumnDefinitions>
+   <ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/>
+   <ColumnDefinition Width="Auto"/><ColumnDefinition Width="115"/><ColumnDefinition Width="43"/>
+  </Grid.ColumnDefinitions>
+  <TextBlock x:Name="PositionText" Text="0:00" VerticalAlignment="Center" Margin="0,0,9,0"/>
+  <Slider Grid.Column="1" x:Name="SeekSlider" AutomationProperties.Name="播放进度" ToolTip="调整播放进度"
+   VerticalAlignment="Center" SmallChange="1000" LargeChange="10000" IsMoveToPointEnabled="True" IsEnabled="False"
+   ValueChanged="PositionChanged" PreviewMouseLeftButtonDown="StartDrag" PreviewMouseLeftButtonUp="EndDrag" LostMouseCapture="CaptureLost"/>
+  <TextBlock Grid.Column="2" x:Name="DurationText" Text="—" VerticalAlignment="Center" Margin="9,0,0,0"/>
+  <TextBlock Grid.Column="3" Text="音量" VerticalAlignment="Center" Margin="24,0,8,0"/>
+  <Slider Grid.Column="4" AutomationProperties.Name="播放器音量" ToolTip="播放器音量" VerticalAlignment="Center"
+   Minimum="0" Maximum="100" TickFrequency="1" SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True"
+   IsMoveToPointEnabled="True" Value="{Binding Volume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+  <TextBlock Grid.Column="5" Text="{Binding Volume, StringFormat={}{0}%}" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+ </Grid>
+</UserControl>

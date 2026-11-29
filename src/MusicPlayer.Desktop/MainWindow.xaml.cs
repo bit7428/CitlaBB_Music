@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -10,15 +11,104 @@ public partial class MainWindow : Window
 {
     private readonly PlayerViewModel model;
     private readonly IBilibiliGateway gateway;
+    private readonly IPlayerPreferences preferences;
+    private FloatingWindow? floating;
+    private bool closePending;
+    private bool settingsPending;
+    private bool exiting;
     private bool selectingAccount;
 
-    public MainWindow(PlayerViewModel model, IBilibiliGateway gateway)
+    public MainWindow(PlayerViewModel model, IBilibiliGateway gateway, IPlayerPreferences preferences)
     {
         this.model = model;
         this.gateway = gateway;
+        this.preferences = preferences;
         InitializeComponent();
         DataContext = model;
     }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        base.OnClosing(e);
+        if (exiting || Dispatcher.HasShutdownStarted) return;
+        e.Cancel = true;
+        if (closePending || settingsPending) return;
+        closePending = true;
+        // Defer the dialog and visibility changes until WPF has processed the cancellation.
+        Dispatcher.BeginInvoke(() => Run(ChooseCloseActionAsync));
+    }
+
+    private async Task ChooseCloseActionAsync()
+    {
+        try
+        {
+            var action = await WindowClosing.DecideAsync(preferences, () =>
+            {
+                var dialog = new CloseOptionsWindow { Owner = this };
+                return dialog.ShowDialog() == true ? dialog.Choice : null;
+            }, model.Closing);
+            if (exiting || Dispatcher.HasShutdownStarted) return;
+            if (action == CloseBehavior.Hide) ShowFloating();
+            if (action == CloseBehavior.Exit) ExitPlayer();
+        }
+        finally { closePending = false; }
+    }
+
+    private void EnterFloating(object sender, RoutedEventArgs e) => ShowFloating();
+
+    private void ShowFloating()
+    {
+        if (exiting) return;
+        if (floating is null)
+        {
+            floating = new FloatingWindow(model, RestoreMain, ExitPlayer, Run);
+            var workArea = SystemParameters.WorkArea;
+            floating.Left = Math.Max(workArea.Left, workArea.Right - floating.Width - 22);
+            floating.Top = Math.Max(workArea.Top, workArea.Bottom - floating.Height - 22);
+        }
+        floating.Show();
+        if (floating.WindowState == WindowState.Minimized) floating.WindowState = WindowState.Normal;
+        floating.Activate();
+        Hide();
+    }
+
+    private void RestoreMain()
+    {
+        if (exiting) return;
+        Show();
+        if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
+        Activate();
+        floating?.Hide();
+    }
+
+    private void ExitPlayer()
+    {
+        if (exiting) return;
+        PrepareExit();
+        System.Windows.Application.Current.Shutdown();
+    }
+
+    internal void PrepareExit()
+    {
+        exiting = true;
+        floating?.PrepareExit();
+    }
+
+    private void OpenSettings(object sender, RoutedEventArgs e) => Run(async () =>
+    {
+        if (closePending || settingsPending) return;
+        settingsPending = true;
+        try
+        {
+            var current = await preferences.GetCloseBehaviorAsync(model.Closing);
+            if (exiting || !IsVisible) return;
+            var dialog = new CloseOptionsWindow(current) { Owner = this };
+            if (dialog.ShowDialog() != true || dialog.Choice is null) return;
+            await preferences.SetCloseBehaviorAsync(dialog.Choice.Action, model.Closing);
+            model.Report("已保存关闭窗口的偏好。");
+        }
+        finally { settingsPending = false; }
+    });
 
     private async void Run(Func<Task> action)
     {
