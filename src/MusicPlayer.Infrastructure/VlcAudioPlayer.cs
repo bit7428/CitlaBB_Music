@@ -9,6 +9,8 @@ public sealed class VlcAudioPlayer : IAudioPlayer, IDisposable
     private LibVLC? library;
     private MediaPlayer? player;
     private Media? media;
+    private long mediaId;
+    private int volume = 100;
     private EventHandler<EventArgs>? ended;
     private EventHandler<EventArgs>? failed;
     private bool disposed;
@@ -42,12 +44,41 @@ public sealed class VlcAudioPlayer : IAudioPlayer, IDisposable
             player.EndReached += ended;
             player.EncounteredError += failed;
             ct.ThrowIfCancellationRequested();
+            mediaId = requestId;
+            player.Volume = volume;
             if (!player.Play(media)) throw new IOException("播放器无法打开音轨。");
         }
     }, ct);
 
     private void QueueResult(long id, bool error) =>
         ThreadPool.QueueUserWorkItem(_ => Finished?.Invoke(id, error));
+
+    public PlaybackTimeline ReadTimeline()
+    {
+        lock (sync)
+        {
+            if (player is null || media is null) return default;
+            return new(mediaId, player.Time, player.Length, player.IsSeekable);
+        }
+    }
+
+    public void Seek(long id, long positionMs)
+    {
+        lock (sync)
+        {
+            if (media is not null && mediaId == id && player?.IsSeekable == true && player.Length > 0)
+                player.Time = Math.Clamp(positionMs, 0, player.Length);
+        }
+    }
+
+    public void SetVolume(int value)
+    {
+        lock (sync)
+        {
+            volume = Math.Clamp(value, 0, 100);
+            if (player is not null) player.Volume = volume;
+        }
+    }
 
     public void Pause(bool paused) { lock (sync) player?.SetPause(paused); }
     public void Stop() { lock (sync) ReleaseMedia(); }

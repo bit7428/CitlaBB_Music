@@ -30,6 +30,7 @@ public sealed class PlaybackController : IDisposable
     private Media? playing;
     private long sequence;
     private bool resolving;
+    private int volume = 100;
     private bool disposed;
     private PlaybackStatus status = new(null, false, false, "");
 
@@ -250,6 +251,7 @@ public sealed class PlaybackController : IDisposable
                 {
                     ct.ThrowIfCancellationRequested();
                     resolving = false;
+                    player.SetVolume(volume);
                     Publish(new(item, false, queue is null, "正在播放"));
                     op.Ready.TrySetResult();
                 }
@@ -302,6 +304,53 @@ public sealed class PlaybackController : IDisposable
         if (old is null) return;
         try { player.Stop(); }
         finally { old.Lease?.Dispose(); }
+    }
+
+    public PlaybackTimeline ReadTimeline()
+    {
+        // Never stall the UI timer on a native open/stop during a change of track.
+        if (!device.Wait(0)) return default;
+        try
+        {
+            lock (state) return CurrentTimeline();
+        }
+        finally { device.Release(); }
+    }
+
+    private PlaybackTimeline CurrentTimeline()
+    {
+        if (disposed || resolving || playing is null || playing.End.Task.IsCompleted) return default;
+        var snapshot = player.ReadTimeline();
+        if (snapshot.MediaId != playing.Id) return default;
+        long duration = Math.Max(0, snapshot.DurationMs);
+        long position = Math.Max(0, snapshot.PositionMs);
+        return new(snapshot.MediaId, duration > 0 ? Math.Min(position, duration) : position,
+            duration, duration > 0 && snapshot.CanSeek);
+    }
+
+    public void Seek(long mediaId, long positionMs)
+    {
+        if (!device.Wait(0)) return;
+        try
+        {
+            lock (state)
+            {
+                var current = CurrentTimeline();
+                if (current.CanSeek && current.MediaId == mediaId)
+                    player.Seek(mediaId, Math.Clamp(positionMs, 0, current.DurationMs));
+            }
+        }
+        finally { device.Release(); }
+    }
+
+    public void SetVolume(int value)
+    {
+        lock (state)
+        {
+            if (disposed) return;
+            volume = Math.Clamp(value, 0, 100);
+            player.SetVolume(volume);
+        }
     }
 
     public void PauseOrResume()

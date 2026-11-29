@@ -1,0 +1,25 @@
+<Window x:Class="MusicPlayer.Desktop.FloatingWindow"
+ xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+ xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Citla · 悬浮播放器" Topmost="True" Width="326" Height="150"
+ ResizeMode="NoResize" WindowStyle="ToolWindow" ShowInTaskbar="True">
+ <Border Background="#EAF0E8" Padding="13,8">
+  <Grid>
+   <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <DockPanel VerticalAlignment="Center">
+    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+     <Button Content="主窗口" Click="Restore" AutomationProperties.Name="返回主窗口" Padding="7,3"/>
+     <Button Content="退出" Click="Exit" AutomationProperties.Name="退出播放器" Padding="7,3"/>
+    </StackPanel>
+    <TextBlock Text="{Binding CurrentTitle}" ToolTip="{Binding CurrentTitle}"
+     VerticalAlignment="Center" FontWeight="SemiBold" FontSize="15"
+     Margin="0,0,8,0" TextTrimming="CharacterEllipsis"/>
+   </DockPanel>
+   <UniformGrid Grid.Row="1" Columns="3">
+    <Button Content="上一首" Click="Previous" IsEnabled="{Binding CanSkip}"/>
+    <Button Content="{Binding PauseLabel}" Style="{StaticResource Primary}" Click="Pause" IsEnabled="{Binding HasTrack}"/>
+    <Button Content="下一首" Click="Next" IsEnabled="{Binding CanSkip}"/>
+   </UniformGrid>
+  </Grid>
+ </Border>
+</Window>

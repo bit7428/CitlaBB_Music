@@ -25,10 +25,15 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private CancellationTokenSource accountScope = new();
     private CancellationTokenSource? selection;
     private readonly Dispatcher ui;
+    private readonly IPlayerPreferences preferences;
+    private readonly DispatcherTimer volumeTimer;
+    private Task volumeWrite = Task.CompletedTask;
+    private int volume = 100;
     private int libraryVersion, searchVersion, accountVersion;
 
     public PlayerViewModel(IPlaylistRepository library, IAccountSessionStore accounts,
-        IAudioCacheStore cache, IBilibiliGateway gateway, PlaybackController playback, Dispatcher ui)
+        IAudioCacheStore cache, IBilibiliGateway gateway, PlaybackController playback, Dispatcher ui,
+        IPlayerPreferences preferences)
     {
         this.library = library;
         this.accounts = accounts;
@@ -36,6 +41,10 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         this.gateway = gateway;
         this.playback = playback;
         this.ui = ui;
+        this.preferences = preferences;
+        volumeTimer = new DispatcherTimer(DispatcherPriority.Background, ui)
+            { Interval = TimeSpan.FromMilliseconds(350) };
+        volumeTimer.Tick += (_, _) => SaveVolume();
         downloads = new(gateway, cache);
         playback.Changed += OnPlayback;
     }
@@ -66,10 +75,45 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private IReadOnlySet<TrackRef> cached = new HashSet<TrackRef>();
     public CancellationToken Closing => lifetime.Token;
 
+    public int Volume
+    {
+        get => volume;
+        set
+        {
+            var next = Math.Clamp(value, 0, 100);
+            if (next == volume) return;
+            volume = next;
+            playback.SetVolume(next);
+            Notify();
+            volumeTimer.Stop();
+            volumeTimer.Start();
+        }
+    }
+
+    public PlaybackTimeline ReadTimeline() => playback.ReadTimeline();
+    public void Seek(long mediaId, long ms) => playback.Seek(mediaId, ms);
+
+    private void SaveVolume()
+    {
+        if (!volumeTimer.IsEnabled) return;
+        volumeTimer.Stop();
+        volumeWrite = PersistVolumeAsync(volumeWrite, volume);
+    }
+
+    private async Task PersistVolumeAsync(Task previous, int level)
+    {
+        await previous.ConfigureAwait(false);
+        try { await preferences.SetVolumeAsync(level, CancellationToken.None).ConfigureAwait(false); }
+        catch { _ = ui.BeginInvoke(() => Report("音量已调整，本次设置未能保存。")); }
+    }
+
     public void Report(string text) { Status = text; Notify(nameof(Status)); }
 
     public async Task InitializeAsync()
     {
+        volume = await preferences.GetVolumeAsync(Closing);
+        playback.SetVolume(volume);
+        Notify(nameof(Volume));
         Accounts = await accounts.AccountsAsync(Closing);
         Notify(nameof(Accounts));
         try { ApplySession(await accounts.CurrentAsync(Closing)); }
@@ -265,6 +309,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     public void Dispose()
     {
+        SaveVolume();
+        volumeWrite.GetAwaiter().GetResult();
         lifetime.Cancel();
         accountScope.Cancel();
         searches.Dispose();

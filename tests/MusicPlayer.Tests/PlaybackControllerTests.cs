@@ -152,15 +152,69 @@ public class PlaybackControllerTests
         Assert.Equal(Audio.Urls[0].AbsoluteUri, Assert.Single(player.Opened).path);
     }
 
+    [Fact]
+    public async Task Timeline_and_seek_only_apply_to_the_active_medium()
+    {
+        var player = new Player();
+        using var controller = new PlaybackController(
+            new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([Audio])), new Cache(), player);
+        controller.SetAccount(Account(1));
+        Assert.Equal(default(PlaybackTimeline), controller.ReadTimeline());
+        await controller.PreviewAsync(A);
+        long first = player.Opened.Last().id;
+        player.Timeline = new(first, 500, 1200, true);
+        Assert.Equal(player.Timeline, controller.ReadTimeline());
+        controller.Seek(first, -1);
+        controller.Seek(first, 1300);
+        Assert.Equal(new[] { (first, 0L), (first, 1200L) }, player.Seeks.ToArray());
+        await controller.PreviewAsync(B);
+        Assert.Equal(default(PlaybackTimeline), controller.ReadTimeline());
+        controller.Seek(first, 200);
+        Assert.Equal(2, player.Seeks.Count);
+        long second = player.Opened.Last().id;
+        player.Timeline = new(second, 600, 1100, false);
+        controller.Seek(second, 25);
+        Assert.False(controller.ReadTimeline().CanSeek);
+        player.Timeline = new(second, -1, -1, true);
+        Assert.Equal(new PlaybackTimeline(second, 0, 0, false), controller.ReadTimeline());
+        controller.Seek(second, 1);
+        Assert.Equal(2, player.Seeks.Count);
+    }
+
+    [Fact]
+    public async Task Application_volume_is_bounded_and_reapplied_to_each_medium()
+    {
+        var player = new Player();
+        using var controller = new PlaybackController(
+            new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([Audio])), new Cache(), player);
+        controller.SetAccount(Account(1));
+        await controller.PreviewAsync(A);
+        Assert.Equal(100, player.Volume);
+        controller.SetVolume(-1);
+        Assert.Equal(0, player.Volume);
+        controller.SetVolume(101);
+        Assert.Equal(100, player.Volume);
+        controller.SetVolume(22);
+        await controller.PreviewAsync(B);
+        Assert.Equal(22, player.Volume);
+    }
+
     private sealed class Player : IAudioPlayer
     {
         public ConcurrentQueue<(long id, string path)> Opened { get; } = new();
         public int Stops;
         public bool OpeningFails;
+        public PlaybackTimeline Timeline;
+        public ConcurrentQueue<(long, long)> Seeks { get; } = new();
+        public int Volume = -1;
+        public PlaybackTimeline ReadTimeline() => Timeline;
+        public void Seek(long mediaId, long positionMs) => Seeks.Enqueue((mediaId, positionMs));
+        public void SetVolume(int volume) => Volume = volume;
         public event Action<long, bool>? Finished;
         public Task OpenAsync(long requestId, string location, CancellationToken ct)
         {
             Opened.Enqueue((requestId, location));
+            Volume = -1;
             if (OpeningFails) throw new IOException("测试地址过期");
             return Task.CompletedTask;
         }
