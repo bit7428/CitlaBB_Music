@@ -24,7 +24,7 @@ public class PlaybackControllerTests
             return blocked.Task;
         });
         var player = new Player();
-        using var controller = new PlaybackController(gateway, new Cache(), player);
+        using var controller = new PlaybackController(gateway, new Cache(), player, new History());
         controller.SetAccount(Account(42));
         var first = controller.PreviewAsync(A);
         await resolving.Task.WaitAsync(TimeSpan.FromSeconds(3));
@@ -44,7 +44,7 @@ public class PlaybackControllerTests
     {
         var gateway = new Gateway((_, _) => throw new GatewayException(FailureKind.Unavailable, "视频不可用"));
         var player = new Player();
-        using var controller = new PlaybackController(gateway, new Cache(), player);
+        using var controller = new PlaybackController(gateway, new Cache(), player, new History());
         controller.SetAccount(Account(1));
         await controller.PlayAsync(new(Guid.NewGuid(), "歌曲", [A, B]), B.Track);
         Assert.Equal(2, gateway.Calls.Count);
@@ -58,7 +58,7 @@ public class PlaybackControllerTests
         var gateway = new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([Audio]));
         var cache = new Cache();
         var player = new Player();
-        using var controller = new PlaybackController(gateway, cache, player);
+        using var controller = new PlaybackController(gateway, cache, player, new History());
         controller.SetAccount(Account(1));
         await controller.PlayAsync(new(Guid.NewGuid(), "歌曲", [A, B]), A.Track);
         var stopCount = player.Stops;
@@ -71,19 +71,20 @@ public class PlaybackControllerTests
     }
 
     [Fact]
-    public async Task Only_network_failure_falls_back_to_offline_lease()
+    public async Task Authorized_local_track_opens_without_network_and_a_denied_miss_cannot_fall_back()
     {
         FailureKind failure = FailureKind.Network;
         var cache = new Cache { HasOffline = true };
         var player = new Player();
         using var controller = new PlaybackController(new Gateway((_, _) =>
-            throw new GatewayException(failure, "不可用")), cache, player);
+            throw new GatewayException(failure, "不可用")), cache, player, new History());
         controller.SetAccount(Account(5));
         await controller.PreviewAsync(A);
         Assert.Equal("offline.m4s", player.Opened.Last().path);
+        cache.HasOffline = false;
         failure = FailureKind.Denied;
         await controller.PreviewAsync(B);
-        Assert.Single(cache.Calls);
+        Assert.Equal(2, cache.Calls.Count);
         Assert.Equal(1, cache.Releases);
         Assert.Single(player.Opened);
     }
@@ -94,7 +95,7 @@ public class PlaybackControllerTests
         var source = Audio with { Urls = [new("https://example.com/primary"), new("https://example.com/backup")] };
         var gateway = new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([source]));
         var player = new Player { OpeningFails = true };
-        using var controller = new PlaybackController(gateway, new Cache(), player);
+        using var controller = new PlaybackController(gateway, new Cache(), player, new History());
         controller.SetAccount(Account(1));
         await controller.PreviewAsync(A);
         Assert.Equal(2, gateway.Calls.Count);
@@ -108,7 +109,7 @@ public class PlaybackControllerTests
         var gateway = new Gateway((uid, _) => Task.FromResult<IReadOnlyList<AudioSource>>(
             [Audio with { Urls = [new($"https://example.com/{uid}"), new($"https://example.com/{uid}-backup")] }]));
         var player = new Player();
-        using var controller = new PlaybackController(gateway, new Cache(), player);
+        using var controller = new PlaybackController(gateway, new Cache(), player, new History());
         controller.SetAccount(Account(1));
         await controller.PreviewAsync(A);
         controller.SetAccount(Account(2));
@@ -124,7 +125,7 @@ public class PlaybackControllerTests
     {
         var gateway = new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([Audio]));
         var player = new Player();
-        using var controller = new PlaybackController(gateway, new Cache(), player);
+        using var controller = new PlaybackController(gateway, new Cache(), player, new History());
         var playlist = new Playlist(Guid.NewGuid(), "稍后删除", [A, B]);
         controller.SetAccount(Account(1));
         await controller.PlayAsync(playlist, A.Track);
@@ -141,14 +142,14 @@ public class PlaybackControllerTests
     public async Task Revoked_download_permission_retires_offline_copy_and_streams_online()
     {
         var streamOnly = Audio with { OfflineAllowed = false };
-        var cache = new Cache { HasOffline = true };
+        var cache = new Cache();
         var player = new Player();
         using var controller = new PlaybackController(
-            new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([streamOnly])), cache, player);
+            new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([streamOnly])), cache, player, new History());
         controller.SetAccount(Account(1));
         await controller.PreviewAsync(A);
         Assert.Equal(A.Track, Assert.Single(cache.Cleared));
-        Assert.Empty(cache.Calls);
+        Assert.Single(cache.Calls);
         Assert.Equal(Audio.Urls[0].AbsoluteUri, Assert.Single(player.Opened).path);
     }
 
@@ -157,7 +158,7 @@ public class PlaybackControllerTests
     {
         var player = new Player();
         using var controller = new PlaybackController(
-            new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([Audio])), new Cache(), player);
+            new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([Audio])), new Cache(), player, new History());
         controller.SetAccount(Account(1));
         Assert.Equal(default(PlaybackTimeline), controller.ReadTimeline());
         await controller.PreviewAsync(A);
@@ -186,7 +187,7 @@ public class PlaybackControllerTests
     {
         var player = new Player();
         using var controller = new PlaybackController(
-            new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([Audio])), new Cache(), player);
+            new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([Audio])), new Cache(), player, new History());
         controller.SetAccount(Account(1));
         await controller.PreviewAsync(A);
         Assert.Equal(100, player.Volume);
@@ -197,6 +198,119 @@ public class PlaybackControllerTests
         controller.SetVolume(22);
         await controller.PreviewAsync(B);
         Assert.Equal(22, player.Volume);
+    }
+
+    [Fact]
+    public async Task One_history_event_per_confirmed_start_despite_pause_seek_and_backup_retry()
+    {
+        var history = new History();
+        var player = new Player();
+        var source = Audio with { OfflineAllowed = false, Urls = [new("https://example.com/a"), new("https://example.com/b")] };
+        var gateway = new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([source]));
+        using var controller = new PlaybackController(gateway, new Cache(), player, history);
+        controller.SetAccount(Account(1));
+        await controller.PreviewAsync(A);
+        controller.PauseOrResume();
+        controller.Seek(player.Opened.Last().id, 200);
+        var retry = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.Changed += status => { if (player.Opened.Count == 2 && status.Message == "正在播放") retry.TrySetResult(); };
+        player.End(true);
+        await retry.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        await controller.PreviewAsync(A);
+        Assert.Equal(new[] { A, A }, history.Records);
+        player.OpeningFails = true;
+        await controller.PreviewAsync(B);
+        Assert.Equal(2, history.Records.Count);
+    }
+
+    [Fact]
+    public async Task Full_disk_pauses_background_writes_and_foreground_can_stream_until_retry()
+    {
+        var cache = new Cache { Full = true };
+        var gateway = new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([Audio]));
+        using var downloads = new AudioCacheQueue(gateway, cache);
+        var owner = Account(1);
+        downloads.SetAccount(owner);
+        downloads.SyncMembers([A.Track, B.Track]);
+        await WaitUntil(() => downloads.StateOf(A.Track) == CacheState.DiskFull);
+        Assert.Equal(Audio, await downloads.PrepareAsync(owner, B.Track, default));
+        Assert.Single(cache.Writes);
+        await WaitUntil(() => downloads.StateOf(B.Track) == CacheState.DiskFull);
+        cache.Full = false;
+        downloads.RetryFailed();
+        await WaitUntil(() => downloads.StateOf(B.Track) == CacheState.Complete);
+        Assert.Equal(3, cache.Writes.Count);
+
+        using var preview = new AudioCacheQueue(gateway, new Cache { Full = true });
+        preview.SetAccount(owner);
+        Assert.Equal(Audio, await preview.PrepareAsync(owner, A.Track, default));
+    }
+
+    [Fact]
+    public async Task Foreground_promotes_the_pending_song_and_shares_its_download()
+    {
+        var start = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource<IReadOnlyList<AudioSource>>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var other = new TrackRef("BVthird");
+        var gateway = new Gateway((_, track) =>
+        {
+            if (track != A.Track) return Task.FromResult<IReadOnlyList<AudioSource>>([Audio]);
+            start.SetResult();
+            return release.Task;
+        });
+        var cache = new Cache();
+        using var downloads = new AudioCacheQueue(gateway, cache);
+        var owner = Account(1);
+        downloads.SetAccount(owner);
+        downloads.SyncMembers([A.Track, B.Track, other]);
+        await start.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        var first = downloads.PrepareAsync(owner, other, default);
+        var second = downloads.PrepareAsync(owner, other, default);
+        release.SetResult([Audio]);
+        await Task.WhenAll(first, second);
+        await WaitUntil(() => downloads.StateOf(B.Track) == CacheState.Complete);
+        Assert.Equal(new[] { A.Track, other, B.Track }, gateway.Calls.Select(c => c.track));
+        Assert.Equal(3, cache.Writes.Count);
+    }
+
+    [Fact]
+    public async Task Background_saves_the_best_offline_variant_when_higher_quality_is_stream_only()
+    {
+        var high = new AudioSource(new("flac", 30251, 950000), Audio.Urls, false);
+        var gateway = new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([high, Audio]));
+        var cache = new Cache();
+        using var downloads = new AudioCacheQueue(gateway, cache);
+        downloads.SetAccount(Account(1));
+        downloads.SyncMembers([A.Track]);
+        await WaitUntil(() => downloads.StateOf(A.Track) is CacheState.Complete or CacheState.NotAllowed);
+        Assert.Equal(Audio, Assert.Single(cache.Writes));
+        Assert.Equal(CacheState.Complete, downloads.StateOf(A.Track));
+    }
+
+    [Fact]
+    public async Task Offline_playlist_skips_an_uncached_member_and_plays_the_next_local_one()
+    {
+        var cache = new Cache { LocalTrack = B.Track };
+        var player = new Player();
+        var gateway = new Gateway((_, _) => throw new GatewayException(FailureKind.Network, "断网"));
+        using var controller = new PlaybackController(gateway, cache, player, new History());
+        controller.SetAccount(Account(1));
+        await controller.PlayAsync(new(Guid.NewGuid(), "离线歌单", [A, B]), A.Track);
+        Assert.Equal("offline.m4s", Assert.Single(player.Opened).path);
+    }
+
+    private static async Task WaitUntil(Func<bool> condition)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        while (!condition()) await Task.Delay(10, timeout.Token);
+    }
+
+    private sealed class History : IHistoryRepository
+    {
+        public ConcurrentQueue<PlaylistItem> Records { get; } = new();
+        public Task RecordAsync(PlaylistItem item, DateTimeOffset startedAt, CancellationToken ct) { Records.Enqueue(item); return Task.CompletedTask; }
+        public Task<IReadOnlyList<HistoryEntry>> HistoryAsync(CancellationToken ct) => throw new NotSupportedException();
+        public Task DeleteHistoryAsync(IReadOnlyList<long> ids, CancellationToken ct) => throw new NotSupportedException();
     }
 
     private sealed class Player : IAudioPlayer
@@ -228,14 +342,23 @@ public class PlaybackControllerTests
         public ConcurrentQueue<TrackRef> Cleared { get; } = new();
         public ConcurrentQueue<(long, AudioSpec?)> Calls { get; } = new();
         public bool HasOffline;
+        public TrackRef? LocalTrack;
+        public bool Full;
+        public ConcurrentQueue<AudioSource> Writes { get; } = new();
         public int Releases;
         public Task<CacheLease?> OpenAsync(long uid, TrackRef track, AudioSpec? spec, CancellationToken ct)
         {
             Calls.Enqueue((uid, spec));
-            return Task.FromResult(HasOffline && spec is null
+            return Task.FromResult((HasOffline || LocalTrack == track) && spec is null
                 ? new CacheLease("offline.m4s", () => Interlocked.Increment(ref Releases)) : null);
         }
-        public Task SaveAsync(long uid, TrackRef track, AudioSource source, Func<Stream, CancellationToken, Task> download, CancellationToken ct) => throw new NotSupportedException();
+        public Task SaveAsync(long uid, TrackRef track, AudioSource source, Func<Stream, CancellationToken, Task> download, CancellationToken ct)
+        {
+            Writes.Enqueue(source);
+            if (Full) throw new CacheDiskFullException(new IOException());
+            return Task.CompletedTask;
+        }
+        public Task ReconcileAsync(long uid, TrackRef track, IReadOnlyList<AudioSource> sources, CancellationToken ct) => Task.CompletedTask;
         public Task ClearAsync(long uid, TrackRef track, CancellationToken ct)
         {
             Cleared.Enqueue(track);
@@ -259,4 +382,3 @@ public class PlaybackControllerTests
         public Task DownloadAsync(Uri url, Stream destination, CancellationToken ct) => throw new NotSupportedException();
     }
 }
-
