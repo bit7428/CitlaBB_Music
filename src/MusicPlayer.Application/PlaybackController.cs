@@ -17,10 +17,20 @@ public sealed class PlaybackController : IDisposable
         public TaskCompletionSource<bool> End { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
     }
 
-    private readonly IBilibiliGateway gateway;
+    private sealed class Occurrence(PlaylistItem item)
+    {
+        public PlaylistItem Item { get; } = item;
+        public bool Recorded { get; set; }
+    }
+
+    private readonly IHistoryRepository history;
+    private readonly TimeProvider clock;
+    public AudioCacheQueue Downloads { get; }
+    public event Action? HistoryChanged;
     private readonly IAudioCacheStore cache;
     private readonly IAudioPlayer player;
     private readonly object state = new();
+    private readonly List<Task> activeCommands = [];
     private readonly SemaphoreSlim device = new(1);
     private AccountSession? account;
     private PlaybackMode mode;
@@ -36,9 +46,11 @@ public sealed class PlaybackController : IDisposable
 
     public event Action<PlaybackStatus>? Changed;
 
-    public PlaybackController(IBilibiliGateway gateway, IAudioCacheStore cache, IAudioPlayer player)
+    public PlaybackController(IBilibiliGateway gateway, IAudioCacheStore cache, IAudioPlayer player, IHistoryRepository history, TimeProvider? clock = null)
     {
-        this.gateway = gateway;
+        this.history = history;
+        this.clock = clock ?? TimeProvider.System;
+        Downloads = new(gateway, cache);
         this.cache = cache;
         this.player = player;
         player.Finished += OnFinished;
@@ -50,6 +62,7 @@ public sealed class PlaybackController : IDisposable
         {
             if (this.account == account) return;
             this.account = account;
+            Downloads.SetAccount(account);
             if (resolving) operation?.Cancellation.Cancel();
         }
     }
@@ -115,7 +128,8 @@ public sealed class PlaybackController : IDisposable
         var next = new Operation();
         operation = next;
         resolving = true;
-        _ = Task.Run(() => DriveAsync(next, item));
+        activeCommands.RemoveAll(command => command.IsCompleted);
+        activeCommands.Add(Task.Run(() => DriveAsync(next, item)));
         return next.Ready.Task;
     }
 
@@ -129,6 +143,7 @@ public sealed class PlaybackController : IDisposable
             await device.WaitAsync(ct);
             try { ct.ThrowIfCancellationRequested(); StopMedia(); }
             finally { device.Release(); }
+            Occurrence? occurrence = null;
             while (item is not null)
             {
                 AccountSession owner;
@@ -142,11 +157,12 @@ public sealed class PlaybackController : IDisposable
                 attempted.Add(item.Track);
                 try
                 {
-                    if (!await PlayTrackAsync(op, owner, item)) continue;
+                    occurrence ??= new(item);
+                    if (!await PlayTrackAsync(op, owner, occurrence)) continue;
                     attempted.Clear();
                     message = "";
                 }
-                catch (GatewayException e) when (e.Kind is FailureKind.Unavailable or FailureKind.Denied or FailureKind.Invalid)
+                catch (GatewayException e) when (e.Kind is FailureKind.Unavailable or FailureKind.Denied or FailureKind.Invalid or FailureKind.Network)
                 {
                     message = e.Message;
                 }
@@ -156,12 +172,13 @@ public sealed class PlaybackController : IDisposable
                     if (queue is null || playlist is null) break;
                     if (playlist.Items.All(entry => attempted.Contains(entry.Track)))
                     {
-                        if (attempted.Count > 0) message = "本轮歌曲均无法播放。";
+                        if (attempted.Count > 0) message = "本轮歌曲均无法播放。" + message;
                         break;
                     }
                     TrackRef? next;
                     do { next = queue.Next(); } while (next is not null && attempted.Contains(next));
                     item = Find(next);
+                    occurrence = null;
                 }
             }
         }
@@ -190,52 +207,39 @@ public sealed class PlaybackController : IDisposable
     }
 
     // False asks the caller to resolve again with the account selected during playback.
-    private async Task<bool> PlayTrackAsync(Operation op, AccountSession owner, PlaylistItem item)
+    private async Task<bool> PlayTrackAsync(Operation op, AccountSession owner, Occurrence occurrence)
     {
         var ct = op.Cancellation.Token;
-        for (int resolution = 0; resolution < 2; resolution++)
+        var track = occurrence.Item.Track;
+        using (var saved = await cache.OpenAsync(owner.Account.Uid, track, null, ct))
+        {
+            if (saved is not null)
+            {
+                if (await PlayLocationAsync(op, occurrence, saved.Path, saved)) return true;
+                if (!IsCurrent(owner)) return false;
+                await cache.ClearAsync(owner.Account.Uid, track, ct);
+            }
+        }
+        for (int attempt = 0; attempt < 2; attempt++)
         {
             ct.ThrowIfCancellationRequested();
-            AudioSource source;
-            try
+            var source = await Downloads.PrepareAsync(owner, track, ct);
+            if (source.OfflineAllowed)
             {
-                var sources = await gateway.ResolveAsync(owner, item.Track, ct);
-                ct.ThrowIfCancellationRequested();
-                if (sources.Count > 0 && sources.All(candidate => !candidate.OfflineAllowed))
-                    await cache.ClearAsync(owner.Account.Uid, item.Track, ct);
-                source = AudioSelector.Best(sources) ??
-                    throw new GatewayException(FailureKind.Unavailable, "没有可播的立体声音轨。");
-            }
-            catch (GatewayException e) when (e.Kind == FailureKind.Denied)
-            {
-                await cache.ClearAsync(owner.Account.Uid, item.Track, ct);
-                throw;
-            }
-            catch (GatewayException e) when (e.Kind == FailureKind.Network)
-            {
-                using var offline = await cache.OpenAsync(owner.Account.Uid, item.Track, null, ct);
-                if (offline is null) throw;
-                if (await PlayLocationAsync(op, item, offline.Path, offline)) return true;
-                if (!IsCurrent(owner)) return false;
-                throw new GatewayException(FailureKind.Unavailable, "离线文件无法播放。");
-            }
-
-            if (resolution == 0 && source.OfflineAllowed)
-            {
-                using var local = await cache.OpenAsync(owner.Account.Uid, item.Track, source.Spec, ct);
-                if (local is not null && await PlayLocationAsync(op, item, local.Path, local)) return true;
+                using var local = await cache.OpenAsync(owner.Account.Uid, track, source.Spec, ct);
+                if (local is not null && await PlayLocationAsync(op, occurrence, local.Path, local)) return true;
                 if (!IsCurrent(owner)) return false;
             }
             foreach (var url in source.Urls.Distinct())
             {
-                if (await PlayLocationAsync(op, item, url.AbsoluteUri, null)) return true;
+                if (await PlayLocationAsync(op, occurrence, url.AbsoluteUri, null)) return true;
                 if (!IsCurrent(owner)) return false;
             }
         }
         throw new GatewayException(FailureKind.Unavailable, "音轨地址无法播放。");
     }
 
-    private async Task<bool> PlayLocationAsync(Operation op, PlaylistItem item, string location, CacheLease? lease)
+    private async Task<bool> PlayLocationAsync(Operation op, Occurrence occurrence, string location, CacheLease? lease)
     {
         var ct = op.Cancellation.Token;
         var media = new Media(Interlocked.Increment(ref sequence), lease);
@@ -252,11 +256,24 @@ public sealed class PlaybackController : IDisposable
                     ct.ThrowIfCancellationRequested();
                     resolving = false;
                     player.SetVolume(volume);
-                    Publish(new(item, false, queue is null, "正在播放"));
-                    op.Ready.TrySetResult();
+                    Publish(new(occurrence.Item, false, queue is null, "正在播放"));
                 }
             }
             finally { device.Release(); }
+            if (!occurrence.Recorded)
+            {
+                occurrence.Recorded = true;
+                try
+                {
+                    await history.RecordAsync(occurrence.Item, clock.GetUtcNow(), CancellationToken.None);
+                    HistoryChanged?.Invoke();
+                }
+                catch (Exception)
+                {
+                    lock (state) if (playing == media) Publish(status with { Message = "正在播放，历史记录未能保存。" });
+                }
+            }
+            op.Ready.TrySetResult();
             return !await media.End.Task.WaitAsync(ct);
         }
         catch (Exception e) when (e is IOException or InvalidOperationException)
@@ -383,15 +400,19 @@ public sealed class PlaybackController : IDisposable
 
     public void Dispose()
     {
+        Task[] remaining;
         lock (state)
         {
             if (disposed) return;
             disposed = true;
             operation?.Cancellation.Cancel();
+            remaining = activeCommands.ToArray();
             player.Finished -= OnFinished;
         }
+        Downloads.Dispose();
         device.Wait();
         try { StopMedia(); }
         finally { device.Release(); }
+        Task.WhenAll(remaining).GetAwaiter().GetResult();
     }
 }

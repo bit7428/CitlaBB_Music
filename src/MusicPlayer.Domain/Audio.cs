@@ -1,7 +1,7 @@
 namespace MusicPlayer.Domain;
 
 public sealed record AudioSpec(string Codec, int Quality, long Bitrate);
-public sealed record AudioSource(AudioSpec Spec, IReadOnlyList<Uri> Urls, bool OfflineAllowed);
+public sealed record AudioSource(AudioSpec Spec, IReadOnlyList<Uri> Urls, bool OfflineAllowed, long Cid = 0);
 
 public static class AudioSelector
 {

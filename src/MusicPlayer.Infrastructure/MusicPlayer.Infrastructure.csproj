@@ -5,6 +5,7 @@
   </PropertyGroup>
   <ItemGroup>
     <EmbeddedResource Include="StorageSchema.sql" />
+    <EmbeddedResource Include="LibraryMigration.sql" />
     <PackageReference Include="SQLitePCLRaw.bundle_e_sqlite3" Version="3.0.5" />
     <PackageReference Include="SourceGear.sqlite3" Version="3.53.4" />
     <ProjectReference Include="../MusicPlayer.Application/MusicPlayer.Application.csproj" />

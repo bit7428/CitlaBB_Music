@@ -4,8 +4,8 @@
 [Setup]
 AppId={{87E5D57C-720E-4C97-887D-41487A0495AB}
 AppName=Citla 音乐播放器
-AppVersion=1.1.0
-VersionInfoVersion=1.1.0.0
+AppVersion=1.2.0
+VersionInfoVersion=1.2.0.0
 DefaultDirName={localappdata}\Programs\Citla Music
 DefaultGroupName=Citla 音乐播放器
 PrivilegesRequired=lowest
@@ -25,6 +25,10 @@ Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs
 
 [Icons]
 Name: "{group}\Citla 音乐播放器"; Filename: "{app}\MusicPlayer.Desktop.exe"
+Name: "{userdesktop}\Citla 音乐播放器"; Filename: "{app}\MusicPlayer.Desktop.exe"; Tasks: desktopicon
+
+[Tasks]
+Name: "desktopicon"; Description: "在桌面创建播放器快捷方式"; Flags: unchecked
 
 [Run]
 Filename: "{app}\MusicPlayer.Desktop.exe"; Description: "打开 Citla 音乐播放器"; Flags: nowait postinstall skipifsilent
