@@ -11,7 +11,7 @@ public class BilibiliGatewayTests
 {
     private const string Nav = """{"code":0,"data":{"isLogin":true,"mid":12,"uname":"Alice","vipStatus":1,"wbi_img":{"img_url":"https://i.example/7cd084941338484aae1ad9425b84077c.png","sub_url":"https://i.example/4932caff0ff746eab6f01bf08b70ac45.png"}}}""";
     private static readonly AccountSession Alice = new(new(12, "Alice", true), """[{"Name":"SESSDATA","Value":"private","Domain":".bilibili.com","Path":"/"}]""");
-    private static readonly TrackRef Track = new("BV17x411w7KC", 101);
+    private static readonly TrackRef Track = new("BV17x411w7KC", 1);
     private static readonly CancellationToken Ct = CancellationToken.None;
 
     private sealed class Stub(Func<HttpRequestMessage,HttpResponseMessage> reply) : HttpMessageHandler
@@ -87,9 +87,26 @@ public class BilibiliGatewayTests
         Assert.Equal(Track,(await gateway.DetailAsync(Alice,new(Track.Bvid,"old"),Ct)).Track);
         var sources = await gateway.ResolveAsync(Alice,Track,Ct);
         Assert.Equal(2,sources.Count);
+        Assert.All(sources,s => Assert.Equal(101,s.Cid));
         Assert.All(sources,s => Assert.Equal(allowed,s.OfflineAllowed));
         Assert.Equal(2,sources.Single(s => s.Spec.Quality == 30280).Urls.Count);
         Assert.Equal(30251,AudioSelector.Best(sources)!.Spec.Quality);
+    }
+
+    [Fact]
+    public async Task Favorites_filter_unavailable_media_and_preserve_order_without_requesting_details()
+    {
+        using var gateway = With(r =>
+        {
+            if (r.RequestUri!.AbsolutePath.EndsWith("nav")) return Json(Nav);
+            Assert.Equal("/x/v3/fav/resource/list", r.RequestUri.AbsolutePath);
+            Assert.Contains("pn=2", r.RequestUri.Query);
+            return Json("""{"code":0,"data":{"has_more":true,"medias":[{"type":2,"bvid":"BVone","title":"One"},{"type":2,"attr":9,"bvid":"BVbad","title":"已失效视频"},{"type":12,"title":"专栏"},{"type":2,"bvid":"BVtwo","title":"Two"}]}}""");
+        });
+        var page = await gateway.PageAsync(Alice,new(3,"收藏"),2,Ct);
+        Assert.True(page.HasMore);
+        Assert.Equal(2,page.Unavailable);
+        Assert.Equal(new[]{"BVone","BVtwo"},page.Items.Select(i=>i.Track.Bvid));
     }
 
     [Theory]

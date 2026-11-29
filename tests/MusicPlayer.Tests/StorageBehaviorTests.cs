@@ -9,7 +9,7 @@ public sealed class StorageBehaviorTests : IDisposable
 {
     private readonly string root = Directory.CreateTempSubdirectory("MusicPlayer-tests-").FullName;
     private readonly PlaylistItem item = new(new("BVtest", 7), "曲目");
-    private readonly AudioSource audio = new(new("mp4a.40.2", 30280, 192000), [], true);
+    private readonly AudioSource audio = new(new("mp4a.40.2", 30280, 192000), [], true, 23);
     private static Task Download(Stream output, CancellationToken ct) =>
         output.WriteAsync(new byte[] { 1, 2, 3 }, ct).AsTask();
 
