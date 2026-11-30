@@ -27,6 +27,14 @@ public partial class App : System.Windows.Application
         {
             var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "MusicPlayer");
             storage = new LocalStore(root);
+            MigrationWindow? migration = null;
+            storage.CacheMoveProgressChanged += progress => Dispatcher.BeginInvoke(() =>
+            {
+                if (progress.Total <= 0) return;
+                migration ??= new MigrationWindow();
+                if (!migration.IsVisible) migration.Show();
+                migration.Apply(progress);
+            });
             await storage.InitializeAsync(default);
             gateway = new BilibiliGateway();
             device = new VlcAudioPlayer();

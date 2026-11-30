@@ -9,8 +9,14 @@ namespace MusicPlayer.Infrastructure;
 
 public sealed class CacheLocationUnavailableException : IOException;
 
+public enum CacheMoveState { Copying, Completed, Failed }
+
+public readonly record struct CacheMoveProgress(int Copied, int Total, CacheMoveState State);
+
 public sealed partial class LocalStore : ICacheLocationSettings
 {
+    public event Action<CacheMoveProgress>? CacheMoveProgressChanged;
+
     private const string ActiveCache = "cache_directory";
     private const string PendingCache = "cache_directory_pending";
     private const string FailedCacheMove = "cache_directory_move_failed";
@@ -65,6 +71,7 @@ public sealed partial class LocalStore : ICacheLocationSettings
         var copied = new List<string>();
         var ids = FileIds(db, null, "SELECT FileId FROM AudioCache")
             .Where(id => Guid.TryParseExact(id, "N", out _) && File.Exists(AudioPath(id))).ToList();
+        CacheMoveProgressChanged?.Invoke(new(0, ids.Count, CacheMoveState.Copying));
         try
         {
             ValidateCacheRoot(target);
@@ -83,6 +90,7 @@ public sealed partial class LocalStore : ICacheLocationSettings
                 }
                 CopyAudio(source, destination, ct);
                 copied.Add(destination);
+                CacheMoveProgressChanged?.Invoke(new(copied.Count, ids.Count, CacheMoveState.Copying));
             }
             ct.ThrowIfCancellationRequested();
         }
@@ -94,6 +102,7 @@ public sealed partial class LocalStore : ICacheLocationSettings
             SetCacheSetting(db, failed, FailedCacheMove, "1");
             SetCacheSetting(db, failed, PendingCache, null);
             failed.Commit();
+            CacheMoveProgressChanged?.Invoke(new(0, ids.Count, CacheMoveState.Failed));
             return;
         }
 
@@ -109,6 +118,7 @@ public sealed partial class LocalStore : ICacheLocationSettings
         }
         cacheRoot = target;
         FinishCacheCleanup(db);
+        CacheMoveProgressChanged?.Invoke(new(ids.Count, ids.Count, CacheMoveState.Completed));
     }
 
     private static List<CacheMoveCleanup> ReadCacheCleanups(SqliteConnection db) =>

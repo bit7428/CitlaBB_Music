@@ -1,47 +1,102 @@
 <Window x:Class="MusicPlayer.Desktop.FloatingWindow"
- xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
- xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Citla · 悬浮播放器" Topmost="True" Width="326" Height="112"
- WindowStyle="None" ResizeMode="NoResize" SizeToContent="Manual" ShowInTaskbar="True">
- <Grid>
-  <Border x:Name="PlayerPanel" Background="#EAF0E8" BorderBrush="#559071" BorderThickness="1"
-          Padding="12,9" MouseLeftButtonDown="StartDrag">
-   <Grid>
-    <Grid.RowDefinitions><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-    <DockPanel>
-     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Center">
-      <Button x:Name="ReturnButton" Content="主窗口" Click="Restore" AutomationProperties.Name="返回主窗口" Padding="7,3"/>
-      <Button Content="退出" Click="Exit" AutomationProperties.Name="退出播放器" Padding="7,3"/>
-     </StackPanel>
-     <DockPanel Background="Transparent" Cursor="SizeAll" ToolTip="拖动悬浮窗，贴到屏幕边缘后可收起">
-      <Path DockPanel.Dock="Left" Data="M 1,0 V 13 M 5,0 V 13" Stroke="#69927B" StrokeThickness="1.5"
-            Margin="2,0,9,0" VerticalAlignment="Center"/>
-      <TextBlock Text="{Binding CurrentTitle}" ToolTip="{Binding CurrentTitle}" VerticalAlignment="Center" FontWeight="SemiBold"
-                 FontSize="15" Margin="0,0,6,0" TextTrimming="CharacterEllipsis"/>
-     </DockPanel>
-    </DockPanel>
-    <UniformGrid Grid.Row="1" Columns="3" Margin="0,4,0,0">
-     <Button Content="上一首" Click="Previous" IsEnabled="{Binding CanSkip}"/>
-     <Button Content="{Binding PauseLabel}" Style="{StaticResource Primary}" Click="Pause" IsEnabled="{Binding HasTrack}"/>
-     <Button Content="下一首" Click="Next" IsEnabled="{Binding CanSkip}"/>
-    </UniformGrid>
-   </Grid>
-  </Border>
-  <Button x:Name="EdgeHandle" Visibility="Collapsed" Margin="0" Padding="0" Cursor="Hand"
-          AutomationProperties.Name="展开悬浮播放器" ToolTip="展开悬浮播放器"
-          PreviewMouseLeftButtonDown="PressHandle" Click="RevealHandle">
-   <Button.Template>
-    <ControlTemplate TargetType="Button">
-     <Border x:Name="TabSurface" Background="#24523F" BorderBrush="#377250" BorderThickness="1">
-      <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-     </Border>
-     <ControlTemplate.Triggers>
-      <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabSurface" Property="Background" Value="#306C50"/></Trigger>
-      <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="TabSurface" Property="BorderBrush" Value="#C5EB94"/></Trigger>
-     </ControlTemplate.Triggers>
-    </ControlTemplate>
-   </Button.Template>
-   <Border x:Name="Grip" Width="4" Height="24" CornerRadius="2" Background="#D1EFA9"/>
-  </Button>
- </Grid>
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Citla · 悬浮播放器" Topmost="True" Width="380" Height="152"
+        WindowStyle="None" ResizeMode="NoResize" SizeToContent="Manual" ShowInTaskbar="True"
+        Background="{StaticResource VoidBrush}" UseLayoutRounding="True" SnapsToDevicePixels="True">
+  <Grid>
+    <Border x:Name="PlayerPanel" Background="{StaticResource PanelBrush}" BorderBrush="#4A3C64" BorderThickness="1" CornerRadius="12"
+            MouseLeftButtonDown="StartDrag" ClipToBounds="True">
+      <Grid>
+        <Grid.RowDefinitions><RowDefinition Height="50"/><RowDefinition Height="18"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+        <Image Source="Assets/starfield.png" Stretch="Fill" Opacity=".34" HorizontalAlignment="Right" VerticalAlignment="Top" Width="230" Height="76" IsHitTestVisible="False"/>
+
+        <Grid Grid.Row="0" Margin="12,0,10,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+          <Grid Grid.Column="0" Width="14" Height="24" Margin="0,0,8,0" Cursor="SizeAll" ToolTip="拖动悬浮窗，贴到屏幕边缘后可收起">
+            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+              <Rectangle Width="2" Height="13" RadiusX="1" RadiusY="1" Fill="#8C7EA3" Margin="0,0,2,0"/>
+              <Rectangle Width="2" Height="13" RadiusX="1" RadiusY="1" Fill="#8C7EA3"/>
+            </StackPanel>
+          </Grid>
+          <Grid Grid.Column="1" Width="32" Height="32" Margin="0,0,9,0">
+            <Path Data="M0,0 H32 V23 L23,32 H0 Z" Stretch="Fill">
+              <Path.Fill>
+                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                  <GradientStop Color="#453467" Offset="0"/><GradientStop Color="#21192F" Offset=".65"/><GradientStop Color="#14101C" Offset="1"/>
+                </LinearGradientBrush>
+              </Path.Fill>
+            </Path>
+            <Path Data="M21,6 L22.4,10.6 L27,12 L22.4,13.4 L21,18 L19.6,13.4 L15,12 L19.6,10.6 Z" Fill="{StaticResource Accent}"/>
+          </Grid>
+          <StackPanel Grid.Column="2" VerticalAlignment="Center" MinWidth="0">
+            <TextBlock Text="CITLA · 正在播放" FontSize="7.5" Foreground="#B09BCB" Margin="0,0,0,1"/>
+            <TextBlock Text="{Binding CurrentTitle}" FontSize="13.5" FontWeight="SemiBold" Foreground="#FBF6FF" TextTrimming="CharacterEllipsis" ToolTip="{Binding CurrentTitle}"/>
+            <TextBlock Text="当前音轨" FontSize="9.5" Foreground="#9B8CAF" TextTrimming="CharacterEllipsis" Margin="0,1,0,0"/>
+          </StackPanel>
+          <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Center">
+            <Button x:Name="ReturnButton" Click="Restore" AutomationProperties.Name="返回主窗口" ToolTip="返回主窗口" Style="{StaticResource GhostButton}" Padding="6,4" MinHeight="26" FontSize="8.5" Margin="0,0,3,0">
+              <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconReturn}" Fill="{StaticResource Text3Brush}" Stretch="Uniform" Width="12" Height="12" Margin="0,0,4,0"/><TextBlock Text="主窗口"/></StackPanel>
+            </Button>
+            <Button Click="Exit" AutomationProperties.Name="退出播放器" ToolTip="退出播放器" Style="{StaticResource GhostButton}" Padding="6,4" MinHeight="26" FontSize="8.5">
+              <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconExit}" Fill="{StaticResource Text3Brush}" Stretch="Uniform" Width="12" Height="12" Margin="0,0,4,0"/><TextBlock Text="退出"/></StackPanel>
+            </Button>
+          </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="14,0,14,0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="27"/><ColumnDefinition Width="*"/><ColumnDefinition Width="27"/></Grid.ColumnDefinitions>
+          <TextBlock x:Name="FloatingPositionText" Text="0:00" FontFamily="{StaticResource MonoFont}" FontSize="8.5" Foreground="#A093B5" VerticalAlignment="Center" TextAlignment="Center"/>
+          <ProgressBar x:Name="FloatingProgress" Grid.Column="1" Height="3" Minimum="0" Maximum="1" Value="0" VerticalAlignment="Center" Margin="0,0,6,0"/>
+          <TextBlock Grid.Column="2" x:Name="FloatingDurationText" Text="—" FontFamily="{StaticResource MonoFont}" FontSize="8.5" Foreground="#A093B5" VerticalAlignment="Center" TextAlignment="Center"/>
+        </Grid>
+
+        <Grid Grid.Row="2">
+          <Image Source="Assets/starfield.png" Stretch="Fill" Opacity=".28" IsHitTestVisible="False" ClipToBounds="True"/>
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+            <Button Style="{StaticResource IconButton}" Width="30" Height="30" Tag="{StaticResource IconPrev}" ToolTip="上一首" AutomationProperties.Name="上一首" Click="Previous" IsEnabled="{Binding CanSkip}"/>
+            <Grid Width="38" Height="38" Margin="13,0">
+              <Button Click="Pause" IsEnabled="{Binding HasTrack}" AutomationProperties.Name="播放" ToolTip="播放">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource PlayButton}">
+                    <Style.Triggers><DataTrigger Binding="{Binding PauseLabel}" Value="暂停"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                  </Style>
+                </Button.Style>
+                <Path Data="{StaticResource IconPlay}" Fill="#1A1326" Stretch="Uniform" Width="14" Height="14"/>
+              </Button>
+              <Button Click="Pause" IsEnabled="{Binding HasTrack}" AutomationProperties.Name="暂停" ToolTip="暂停">
+                <Button.Style>
+                  <Style TargetType="Button" BasedOn="{StaticResource PlayButton}">
+                    <Style.Triggers><DataTrigger Binding="{Binding PauseLabel}" Value="继续"><Setter Property="Visibility" Value="Collapsed"/></DataTrigger></Style.Triggers>
+                  </Style>
+                </Button.Style>
+                <Path Data="{StaticResource IconPause}" Fill="#1A1326" Stretch="Uniform" Width="14" Height="14"/>
+              </Button>
+            </Grid>
+            <Button Style="{StaticResource IconButton}" Width="30" Height="30" Tag="{StaticResource IconNext}" ToolTip="下一首" AutomationProperties.Name="下一首" Click="Next" IsEnabled="{Binding CanSkip}"/>
+          </StackPanel>
+        </Grid>
+      </Grid>
+    </Border>
+
+    <Button x:Name="EdgeHandle" Visibility="Collapsed" Margin="0" Padding="0" Cursor="Hand"
+            AutomationProperties.Name="展开悬浮播放器" ToolTip="展开悬浮播放器"
+            PreviewMouseLeftButtonDown="PressHandle" Click="RevealHandle">
+      <Button.Template>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="TabSurface" Background="{StaticResource PanelBrush}" BorderBrush="#4A3C64" BorderThickness="1">
+            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="TabSurface" Property="Background" Value="{StaticResource Panel3Brush}"/></Trigger>
+            <Trigger Property="IsKeyboardFocused" Value="True">
+              <Setter TargetName="TabSurface" Property="BorderBrush" Value="{StaticResource Accent}"/>
+              <Setter TargetName="TabSurface" Property="BorderThickness" Value="2"/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Button.Template>
+      <Border x:Name="Grip" Width="4" Height="24" CornerRadius="2" Background="{StaticResource Accent}"/>
+    </Button>
+  </Grid>
 </Window>

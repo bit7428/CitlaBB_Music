@@ -12,7 +12,27 @@ public sealed class TrackRow(PlaylistItem item) : INotifyPropertyChanged
     public string Title => Item.Title;
     public bool Cached { get; private set; }
     public string CacheLabel { get; private set; } = "待缓存";
+    public string CacheTone { get; private set; } = "wait";
+    public bool IsCurrent { get; private set; }
+    public int Number { get; private set; }
+    public string Subtitle => IsCurrent ? "正在播放 · " + Item.Track.Bvid : Item.Track.Bvid;
     public event PropertyChangedEventHandler? PropertyChanged;
+
+    public void SetNumber(int number)
+    {
+        if (Number == number) return;
+        Number = number;
+        PropertyChanged?.Invoke(this, new(nameof(Number)));
+    }
+
+    public void SetCurrent(bool current)
+    {
+        if (IsCurrent == current) return;
+        IsCurrent = current;
+        PropertyChanged?.Invoke(this, new(nameof(IsCurrent)));
+        PropertyChanged?.Invoke(this, new(nameof(Subtitle)));
+    }
+
     public void Update(bool cached, CacheState? state)
     {
         var label = state switch
@@ -24,8 +44,16 @@ public sealed class TrackRow(PlaylistItem item) : INotifyPropertyChanged
             CacheState.Cleared => "已清除",
             _ => cached ? "已缓存" : "待缓存"
         };
+        var tone = state switch
+        {
+            CacheState.Downloading => "live",
+            CacheState.DiskFull or CacheState.Failed => "danger",
+            CacheState.NotAllowed or CacheState.Cleared => "muted",
+            _ => cached ? "ok" : "wait"
+        };
         if (Cached != cached) { Cached = cached; PropertyChanged?.Invoke(this, new(nameof(Cached))); }
         if (CacheLabel != label) { CacheLabel = label; PropertyChanged?.Invoke(this, new(nameof(CacheLabel))); }
+        if (CacheTone != tone) { CacheTone = tone; PropertyChanged?.Invoke(this, new(nameof(CacheTone))); }
     }
 }
 
@@ -112,7 +140,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public bool CanNextPage => Page < Pages;
     public string Status { get; private set; } = "";
     public string CurrentTitle { get; private set; } = "尚未播放";
-    public string PauseLabel { get; private set; } = "暂停";
+    public string PauseLabel { get; private set; } = "继续";
     public bool HasTrack { get; private set; }
     public bool CanSkip { get; private set; }
     public PlaybackStatus Playback { get; private set; } = new(null, false, false, "");
@@ -308,9 +336,23 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     {
         LibraryPage = PlaylistPage.Read(Current?.Items ?? [], libraryQuery, page);
         Rows = LibraryPage.Items.Select(t => new TrackRow(t)).ToArray();
-        foreach (var row in Rows) row.Update(cached.Contains(row.Item.Track), playback.Downloads.StateOf(row.Item.Track));
+        for (int index = 0; index < Rows.Count; index++)
+            Rows[index].SetNumber((LibraryPage.Number - 1) * ListPage<PlaylistItem>.Size + index + 1);
+        var currentTrack = Playback.Item?.Track;
+        foreach (var row in Rows)
+        {
+            row.Update(cached.Contains(row.Item.Track), playback.Downloads.StateOf(row.Item.Track));
+            row.SetCurrent(currentTrack is not null && row.Item.Track == currentTrack);
+        }
         Notify(nameof(LibraryPage));
         Notify(nameof(Rows));
+    }
+
+    private void ApplyCurrent()
+    {
+        var currentTrack = Playback.Item?.Track;
+        foreach (var row in Rows)
+            row.SetCurrent(currentTrack is not null && row.Item.Track == currentTrack);
     }
 
     private AccountSession RequireAccount() => Session ??
@@ -452,6 +494,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         CanSkip = HasTrack && !state.IsPreview;
         Notify(nameof(CurrentTitle)); Notify(nameof(PauseLabel)); Notify(nameof(HasTrack)); Notify(nameof(CanSkip));
         Notify(nameof(Playback));
+        ApplyCurrent();
         Report(state.Message);
     });
 

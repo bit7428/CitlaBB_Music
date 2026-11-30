@@ -1,7 +1,9 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Media;
 using MusicPlayer.Application;
 using MusicPlayer.Domain;
 
@@ -30,12 +32,114 @@ public partial class MainWindow : Window
         InitializeComponent();
         DataContext = model;
         tray = new TrayController(this, RestoreMain, ExitPlayer);
+        model.PropertyChanged += ModelPropertyChanged;
+        Loaded += (_, _) => UpdateViewChrome();
     }
+
+    private void ModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is nameof(PlayerViewModel.Current) or nameof(PlayerViewModel.LibraryPage)
+            or nameof(PlayerViewModel.LibraryQuery) or nameof(PlayerViewModel.Rows)
+            or nameof(PlayerViewModel.Hits) or nameof(PlayerViewModel.LastQuery)
+            or nameof(PlayerViewModel.HistoryPage))
+            Dispatcher.BeginInvoke(UpdateViewChrome);
+    }
+
+    private void UpdateViewChrome()
+    {
+        if (PageTitle is null || DeletePlaylistButton is null) return;
+        DeletePlaylistButton.Visibility = Views.SelectedIndex == 0 ? Visibility.Visible : Visibility.Collapsed;
+        switch (Views.SelectedIndex)
+        {
+            case 0:
+                PageCrumb.Text = "我的歌单";
+                PageTitle.Text = model.Current?.Name ?? "";
+                PageMeta.Text = $"共 {model.Current?.Items.Count ?? 0} 首 · 每页 {ListPage<PlaylistItem>.Size} 条";
+                break;
+            case 1:
+                PageCrumb.Text = "B 站 · 搜索";
+                PageTitle.Text = "搜索结果";
+                PageMeta.Text = string.IsNullOrWhiteSpace(model.LastQuery)
+                    ? "输入关键词搜索 B 站视频"
+                    : $"“{model.LastQuery}” · 本页 {model.Hits.Count} 条";
+                break;
+            default:
+                PageCrumb.Text = "资料库 · 历史";
+                PageTitle.Text = "播放历史";
+                PageMeta.Text = $"最近 {model.HistoryPage.Total} 次实际开播 · 每页 {ListPage<HistoryEntry>.Size} 条";
+                break;
+        }
+        bool empty = model.LibraryPage.Total == 0;
+        bool filtering = !string.IsNullOrWhiteSpace(model.LibraryQuery);
+        EmptyPlaylistState.Visibility = empty && !filtering ? Visibility.Visible : Visibility.Collapsed;
+        NoMatchState.Visibility = empty && filtering ? Visibility.Visible : Visibility.Collapsed;
+        NoMatchTitle.Text = string.IsNullOrWhiteSpace(model.LibraryQuery)
+            ? "没有符合条件的曲目" : $"没有匹配「{model.LibraryQuery}」的曲目";
+    }
+
+    private void ViewsChanged(object sender, SelectionChangedEventArgs e) => UpdateViewChrome();
+
+    private void GoToSearch(object sender, RoutedEventArgs e)
+    {
+        Views.SelectedIndex = 1;
+        Keyword.Focus();
+    }
+
+    private void ClearLibraryFilter(object sender, RoutedEventArgs e)
+    {
+        model.LibraryQuery = "";
+        LibrarySearch.Focus();
+    }
+
+    private void HeaderMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject source && IsInteractive(source)) return;
+        if (e.ClickCount == 2)
+        {
+            ToggleMaximize();
+            e.Handled = true;
+            return;
+        }
+        if (e.LeftButton == MouseButtonState.Pressed)
+        {
+            try { DragMove(); } catch (InvalidOperationException) { }
+            e.Handled = true;
+        }
+    }
+
+    private static bool IsInteractive(DependencyObject source)
+    {
+        for (var current = source; current is not null; current = VisualTreeHelper.GetParent(current))
+        {
+            if (current is ButtonBase or ComboBox or TextBox or Slider) return true;
+            if (current is Window) break;
+        }
+        return false;
+    }
+
+    private void MinimizeWindow(object sender, RoutedEventArgs e) => WindowState = WindowState.Minimized;
+
+    private void MaximizeWindow(object sender, RoutedEventArgs e) => ToggleMaximize();
+
+    private void ToggleMaximize() =>
+        WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized;
+
+    private void CloseWindow(object sender, RoutedEventArgs e) => Close();
 
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        mediaPanel = SystemMediaPanel.TryAttach(new System.Windows.Interop.WindowInteropHelper(this).Handle, model, Dispatcher, Run);
+        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        WindowFrameHelper.Apply(this);
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var work = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
+        MaxWidth = work.Width / dpi.DpiScaleX;
+        MaxHeight = work.Height / dpi.DpiScaleY;
+        Width = Math.Min(Width, Math.Max(MinWidth, MaxWidth));
+        Height = Math.Min(Height, Math.Max(MinHeight, MaxHeight));
+        Left = work.Left / dpi.DpiScaleX + Math.Max(0, (MaxWidth - Width) / 2);
+        Top = work.Top / dpi.DpiScaleY + Math.Max(0, (MaxHeight - Height) / 2);
+        mediaPanel = SystemMediaPanel.TryAttach(handle, model, Dispatcher, Run);
     }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
@@ -116,7 +220,7 @@ public partial class MainWindow : Window
         {
             var current = await preferences.GetCloseBehaviorAsync(model.Closing);
             if (exiting || !IsVisible) return;
-            var dialog = new CloseOptionsWindow(current, await cacheLocations.GetCacheLocationAsync(model.Closing)) { Owner = this };
+            var dialog = new SettingsWindow(current, await cacheLocations.GetCacheLocationAsync(model.Closing)) { Owner = this };
             if (dialog.ShowDialog() != true || dialog.Choice is null) return;
             var message = "已保存播放器设置。";
             if (dialog.CacheMoveRequested)

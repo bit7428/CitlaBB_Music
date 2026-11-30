@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
 using MusicPlayer.Application;
 using MusicPlayer.Domain;
 
@@ -30,9 +31,42 @@ public partial class MainWindow
         if (sender is not Button { Tag: ListBox list } button) return;
         bool selecting = list.SelectionMode == SelectionMode.Extended;
         list.SelectionMode = selecting ? SelectionMode.Multiple : SelectionMode.Extended;
-        button.Content = selecting ? "完成选择" : "批量选择";
+        SetBatchButtonText(button, selecting ? "完成选择" : "批量选择");
+        list.Tag = selecting ? "True" : "False";
+        if (list == LibraryRows)
+        {
+            LibrarySelectionBar.Visibility = selecting ? Visibility.Visible : Visibility.Collapsed;
+            UpdateLibrarySelection();
+        }
         if (!selecting) list.UnselectAll();
         else list.Focus();
+    }
+
+    private static void SetBatchButtonText(Button button, string text)
+    {
+        if (button.Content is StackPanel panel)
+        {
+            var label = panel.Children.OfType<TextBlock>().FirstOrDefault();
+            if (label is not null) { label.Text = text; return; }
+        }
+    }
+
+    private void LibrarySelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateLibrarySelection();
+
+    private void UpdateLibrarySelection()
+    {
+        if (LibrarySelectionCount is null || LibrarySelectionMeterFill is null) return;
+        int selected = LibraryRows.SelectedItems.Count;
+        int total = LibraryRows.Items.Count;
+        LibrarySelectionCount.Text = $"{selected} / {total} 已选";
+        LibrarySelectionMeterFill.Width = total == 0 ? 0 : Math.Max(0, 64d * selected / total);
+        if (SelectAllCheckGlyph is not null && SelectAllBox is not null)
+        {
+            bool all = total > 0 && selected == total;
+            SelectAllCheckGlyph.Visibility = all ? Visibility.Visible : Visibility.Collapsed;
+            SelectAllBox.Background = (Brush)FindResource(all ? "Accent" : "FieldBrush");
+            SelectAllBox.BorderBrush = (Brush)FindResource(all ? "Accent" : "LineStrongBrush");
+        }
     }
 
     private void SelectPageRows(object sender, RoutedEventArgs e)
