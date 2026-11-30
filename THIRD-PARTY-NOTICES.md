@@ -5,6 +5,7 @@
 | 组件 | 来源与许可 |
 | --- | --- |
 | .NET 10、WPF、Microsoft.Data.Sqlite、ProtectedData | Microsoft 与 .NET 贡献者，MIT 及附带的第三方声明。[.NET](https://github.com/dotnet/runtime) · [WPF](https://github.com/dotnet/wpf) · [EF Core](https://github.com/dotnet/efcore) |
+| Windows SDK for .NET、WinRT.Runtime | Microsoft。安装包含系统媒体接口所需的 .NET 投影。[Windows SDK 许可](https://aka.ms/WinSDKLicenseURL) · [C#/WinRT 源码及许可](https://github.com/microsoft/CsWinRT) |
 | SQLitePCLRaw 3.0.5 | Copyright 2014–2026 SourceGear, LLC，Apache-2.0。[源码](https://github.com/ericsink/SQLitePCL.raw) |
 | SourceGear.sqlite3 3.53.4 | SQLite 公有领域，许可随原包附带。[SQLite](https://www.sqlite.org/copyright.html) |
 | QRCoder 1.7.0 | Raffael Herrmann、Shane Krueger 与贡献者，MIT。[源码](https://github.com/Shane32/QRCoder/tree/v1.7.0) |

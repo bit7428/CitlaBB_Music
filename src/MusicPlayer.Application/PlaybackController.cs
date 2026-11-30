@@ -2,7 +2,7 @@ using MusicPlayer.Domain;
 
 namespace MusicPlayer.Application;
 
-public sealed record PlaybackStatus(PlaylistItem? Item, bool IsPaused, bool IsPreview, string Message);
+public sealed record PlaybackStatus(PlaylistItem? Item, bool IsPaused, bool IsPreview, string Message, bool IsOpening = false);
 
 public sealed class PlaybackController : IDisposable
 {
@@ -152,7 +152,7 @@ public sealed class PlaybackController : IDisposable
                     ct.ThrowIfCancellationRequested();
                     resolving = true;
                     owner = account ?? throw new GatewayException(FailureKind.Expired, "请先扫码登录。");
-                    Publish(new(item, false, queue is null, "正在解析音轨"));
+                    Publish(new(item, false, queue is null, "正在解析音轨", IsOpening: true));
                 }
                 attempted.Add(item.Track);
                 try
@@ -370,12 +370,16 @@ public sealed class PlaybackController : IDisposable
         }
     }
 
-    public void PauseOrResume()
+    public void PauseOrResume() => _ = SetPausedAsync(null);
+
+    public Task SetPausedAsync(bool paused) => SetPausedAsync((bool?)paused);
+
+    private Task SetPausedAsync(bool? requested)
     {
         Media? expected;
         lock (state) expected = playing;
-        if (expected is null) return;
-        _ = Task.Run(async () =>
+        if (expected is null) return Task.CompletedTask;
+        return Task.Run(async () =>
         {
             await device.WaitAsync();
             try
@@ -383,7 +387,8 @@ public sealed class PlaybackController : IDisposable
                 lock (state)
                 {
                     if (disposed || playing != expected) return;
-                    bool paused = !status.IsPaused;
+                    bool paused = requested ?? !status.IsPaused;
+                    if (paused == status.IsPaused) return;
                     player.Pause(paused);
                     Publish(status with { IsPaused = paused, Message = paused ? "已暂停" : "正在播放" });
                 }
