@@ -30,6 +30,8 @@ public interface IBilibiliGateway
 
 public interface IPlaylistRepository
 {
+    Task<BatchResult> AddRangeAsync(Guid? id, string? newName, IReadOnlyList<PlaylistItem> items, CancellationToken ct);
+    Task RemoveRangeAsync(Guid id, IReadOnlyList<TrackRef> tracks, CancellationToken ct);
     Task<IReadOnlyList<Playlist>> ListAsync(CancellationToken ct);
     Task<Guid> CreateAsync(string name, CancellationToken ct);
     Task<bool> AddAsync(Guid id, PlaylistItem item, CancellationToken ct);
@@ -59,6 +61,7 @@ public interface IAudioCacheStore
     Task<CacheLease?> OpenAsync(long uid, TrackRef track, AudioSpec? spec, CancellationToken ct);
     Task SaveAsync(long uid, TrackRef track, AudioSource source, Func<Stream, CancellationToken, Task> download, CancellationToken ct);
     Task ClearAsync(long uid, TrackRef track, CancellationToken ct);
+    Task ReconcileAsync(long uid, TrackRef track, IReadOnlyList<AudioSource> sources, CancellationToken ct);
 }
 
 public readonly record struct PlaybackTimeline(long MediaId, long PositionMs, long DurationMs, bool CanSeek);

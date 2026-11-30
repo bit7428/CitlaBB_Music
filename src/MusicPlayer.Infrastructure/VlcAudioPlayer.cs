@@ -13,42 +13,64 @@ public sealed class VlcAudioPlayer : IAudioPlayer, IDisposable
     private int volume = 100;
     private EventHandler<EventArgs>? ended;
     private EventHandler<EventArgs>? failed;
+    private EventHandler<EventArgs>? started;
+    private EventHandler<MediaPlayerTimeChangedEventArgs>? timeChanged;
+    private EventHandler<MediaPlayerLengthChangedEventArgs>? lengthChanged;
+    private sealed class Clock { public long Position; public long Duration; }
+    private Clock timeline = new();
     private bool disposed;
     public event Action<long, bool>? Finished;
 
-    public Task OpenAsync(long requestId, string location, CancellationToken ct) => Task.Run(() =>
+    public async Task OpenAsync(long requestId, string location, CancellationToken ct)
     {
-        lock (sync)
+        var ready = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        await Task.Run(() =>
         {
-            ObjectDisposedException.ThrowIf(disposed, this);
-            ct.ThrowIfCancellationRequested();
-            if (library is null)
+            lock (sync)
             {
-                Core.Initialize();
-                library = new LibVLC("--no-video", "--no-osd", "--no-video-title-show");
+                ObjectDisposedException.ThrowIf(disposed, this);
+                ct.ThrowIfCancellationRequested();
+                if (library is null)
+                {
+                    Core.Initialize();
+                    library = new LibVLC("--no-video", "--no-osd", "--no-video-title-show");
+                }
+                player ??= new MediaPlayer(library);
+                ReleaseMedia();
+                bool remote = Uri.TryCreate(location, UriKind.Absolute, out var uri)
+                    && uri.Scheme is "https" or "http";
+                media = remote ? new Media(library, uri!) : new Media(library, location, FromType.FromPath);
+                media.AddOption(":no-video");
+                if (remote)
+                {
+                    media.AddOption(":http-referrer=" + BilibiliGateway.Referer);
+                    media.AddOption(":http-user-agent=" + BilibiliGateway.UserAgent);
+                    media.AddOption(":network-caching=1200");
+                }
+                var current = timeline = new();
+                started = (_, _) => ready.TrySetResult(true);
+                ended = (_, _) => { ready.TrySetResult(false); QueueResult(requestId, false); };
+                failed = (_, _) => { ready.TrySetResult(false); QueueResult(requestId, true); };
+                timeChanged = (_, e) => Interlocked.Exchange(ref current.Position, e.Time);
+                lengthChanged = (_, e) => Interlocked.Exchange(ref current.Duration, e.Length);
+                player.Playing += started;
+                player.TimeChanged += timeChanged;
+                player.LengthChanged += lengthChanged;
+                player.EndReached += ended;
+                player.EncounteredError += failed;
+                ct.ThrowIfCancellationRequested();
+                mediaId = requestId;
+                player.Volume = volume;
+                if (!player.Play(media)) throw new IOException("播放器无法打开音轨。");
             }
-            player ??= new MediaPlayer(library);
-            ReleaseMedia();
-            bool remote = Uri.TryCreate(location, UriKind.Absolute, out var uri)
-                && uri.Scheme is "https" or "http";
-            media = remote ? new Media(library, uri!) : new Media(library, location, FromType.FromPath);
-            media.AddOption(":no-video");
-            if (remote)
-            {
-                media.AddOption(":http-referrer=" + BilibiliGateway.Referer);
-                media.AddOption(":http-user-agent=" + BilibiliGateway.UserAgent);
-                media.AddOption(":network-caching=1200");
-            }
-            ended = (_, _) => QueueResult(requestId, false);
-            failed = (_, _) => QueueResult(requestId, true);
-            player.EndReached += ended;
-            player.EncounteredError += failed;
-            ct.ThrowIfCancellationRequested();
-            mediaId = requestId;
-            player.Volume = volume;
-            if (!player.Play(media)) throw new IOException("播放器无法打开音轨。");
+        }, ct).ConfigureAwait(false);
+        try
+        {
+            if (!await ready.Task.WaitAsync(TimeSpan.FromSeconds(20), ct).ConfigureAwait(false))
+                throw new IOException("音轨未能开始播放。");
         }
-    }, ct);
+        catch (TimeoutException error) { throw new IOException("等待音轨开播超时。", error); }
+    }
 
     private void QueueResult(long id, bool error) =>
         ThreadPool.QueueUserWorkItem(_ => Finished?.Invoke(id, error));
@@ -58,7 +80,8 @@ public sealed class VlcAudioPlayer : IAudioPlayer, IDisposable
         lock (sync)
         {
             if (player is null || media is null) return default;
-            return new(mediaId, player.Time, player.Length, player.IsSeekable);
+            var length = Interlocked.Read(ref timeline.Duration);
+            return new(mediaId, Interlocked.Read(ref timeline.Position), length > 0 ? length : player.Length, player.IsSeekable);
         }
     }
 
@@ -67,7 +90,11 @@ public sealed class VlcAudioPlayer : IAudioPlayer, IDisposable
         lock (sync)
         {
             if (media is not null && mediaId == id && player?.IsSeekable == true && player.Length > 0)
-                player.Time = Math.Clamp(positionMs, 0, player.Length);
+            {
+                var time = Math.Clamp(positionMs, 0, player.Length);
+                player.Time = time;
+                Interlocked.Exchange(ref timeline.Position, time);
+            }
         }
     }
 
@@ -88,6 +115,9 @@ public sealed class VlcAudioPlayer : IAudioPlayer, IDisposable
         if (player is null) return;
         player.EndReached -= ended;
         player.EncounteredError -= failed;
+        player.Playing -= started;
+        player.TimeChanged -= timeChanged;
+        player.LengthChanged -= lengthChanged;
         if (media is null) return;
         player.Stop();
         player.Media = null;

@@ -22,7 +22,8 @@ public sealed partial class BilibiliGateway : IBilibiliGateway, IDisposable
         AllowAutoRedirect = false,
         AutomaticDecompression = DecompressionMethods.All,
         PooledConnectionLifetime = TimeSpan.FromMinutes(5)
-    }, TimeProvider.System) { }
+    }, TimeProvider.System)
+    { }
 
     public BilibiliGateway(HttpMessageHandler handler, TimeProvider clock)
     {
@@ -75,7 +76,7 @@ public sealed partial class BilibiliGateway : IBilibiliGateway, IDisposable
             var title = WebUtility.HtmlDecode(HighlightPattern().Replace(String(entry, "title") ?? bvid, ""));
             hits.Add(new(bvid, title));
         }
-        return new(hits, (int)Math.Clamp(Number(data,"numPages") ?? 0,0,int.MaxValue));
+        return new(hits, (int)Math.Clamp(Number(data, "numPages") ?? 0, 0, int.MaxValue));
     }
 
     [GeneratedRegex(@"</?em\b[^>]*>", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
@@ -86,7 +87,7 @@ public sealed partial class BilibiliGateway : IBilibiliGateway, IDisposable
         var view = await ViewAsync(Restore(account), hit.Bvid, ct).ConfigureAwait(false);
         var first = ArrayItems(view, "pages").FirstOrDefault();
         if (Number(first, "cid") is not > 0) throw Failure(FailureKind.Unavailable);
-        return new(new(hit.Bvid, Number(first, "cid")!.Value), String(view, "title") ?? hit.Title);
+        return new(new(hit.Bvid), String(view, "title") ?? hit.Title);
     }
 
     private async Task<JsonElement> ViewAsync(CookieContainer jar, string bvid, CancellationToken ct)
@@ -102,28 +103,34 @@ public sealed partial class BilibiliGateway : IBilibiliGateway, IDisposable
     {
         var jar = Restore(account);
         var view = await ViewAsync(jar, track.Bvid, ct).ConfigureAwait(false);
+        var part = ArrayItems(view, "pages").ElementAtOrDefault(track.Part - 1);
+        if (Number(part, "cid") is not long cid || cid <= 0) throw Failure(FailureKind.Unavailable);
         bool offline = Enabled(Child(view, "rights"), "download");
         var parameters = new Dictionary<string, string>
         {
-            ["bvid"] = track.Bvid, ["cid"] = track.Cid.ToString(CultureInfo.InvariantCulture),
-            ["fnver"] = "0", ["fnval"] = "4048", ["fourk"] = "1", ["qlt"] = "30251"
+            ["bvid"] = track.Bvid,
+            ["cid"] = cid.ToString(CultureInfo.InvariantCulture),
+            ["fnver"] = "0",
+            ["fnval"] = "4048",
+            ["fourk"] = "1",
+            ["qlt"] = "30251"
         };
         var data = await SignedAsync("/x/player/wbi/playurl", parameters, jar, account.Account.Uid, ct).ConfigureAwait(false);
-        if (Enabled(data, "is_preview") || Enabled(data,"is_drm") || Enabled(data,"need_vip") || Enabled(data,"need_pay"))
+        if (Enabled(data, "is_preview") || Enabled(data, "is_drm") || Enabled(data, "need_vip") || Enabled(data, "need_pay"))
             throw Failure(FailureKind.Denied);
         var dash = Child(data, "dash");
         var candidates = ArrayItems(dash, "audio").Append(Child(Child(dash, "flac"), "audio"));
         var sources = new List<AudioSource>();
         foreach (var candidate in candidates)
         {
-            var codec = String(candidate,"codecs")?.ToLowerInvariant();
+            var codec = String(candidate, "codecs")?.ToLowerInvariant();
             if (codec is null || AudioSelector.CodecRank(codec) == 0 || Enabled(candidate, "drm")) continue;
             var urls = new List<Uri>();
-            AddAudioUrl(urls, String(candidate,"baseUrl") ?? String(candidate,"base_url"));
-            foreach (var backup in ArrayItems(candidate,"backupUrl").Concat(ArrayItems(candidate,"backup_url")))
+            AddAudioUrl(urls, String(candidate, "baseUrl") ?? String(candidate, "base_url"));
+            foreach (var backup in ArrayItems(candidate, "backupUrl").Concat(ArrayItems(candidate, "backup_url")))
                 if (backup.ValueKind == JsonValueKind.String) AddAudioUrl(urls, backup.GetString());
-            if (urls.Count > 0 && Number(candidate,"id") is > 0 and <= int.MaxValue && Number(candidate,"bandwidth") is > 0)
-                sources.Add(new(new(codec,(int)Number(candidate,"id")!.Value, Number(candidate,"bandwidth")!.Value), urls, offline));
+            if (urls.Count > 0 && Number(candidate, "id") is > 0 and <= int.MaxValue && Number(candidate, "bandwidth") is > 0)
+                sources.Add(new(new(codec, (int)Number(candidate, "id")!.Value, Number(candidate, "bandwidth")!.Value), urls, offline, cid));
         }
         if (sources.Count == 0) throw Failure(FailureKind.Unavailable);
         return sources;
@@ -139,20 +146,20 @@ public sealed partial class BilibiliGateway : IBilibiliGateway, IDisposable
 
     private static BilibiliAccount VerifiedAccount(JsonElement nav)
     {
-        if (!Enabled(nav,"isLogin") || Number(nav,"mid") is not > 0) throw Failure(FailureKind.Expired);
-        return new(Number(nav,"mid")!.Value, String(nav,"uname") ?? "哔哩哔哩用户",
-            Enabled(nav,"vipStatus") || Enabled(Child(nav,"vip"),"status"));
+        if (!Enabled(nav, "isLogin") || Number(nav, "mid") is not > 0) throw Failure(FailureKind.Expired);
+        return new(Number(nav, "mid")!.Value, String(nav, "uname") ?? "哔哩哔哩用户",
+            Enabled(nav, "vipStatus") || Enabled(Child(nav, "vip"), "status"));
     }
 
     private static JsonElement Child(JsonElement e, string key) =>
         e.ValueKind == JsonValueKind.Object && e.TryGetProperty(key, out var value) ? value : default;
     private static IEnumerable<JsonElement> ArrayItems(JsonElement e, string key) =>
-        Child(e,key) is { ValueKind:JsonValueKind.Array } array ? array.EnumerateArray() : [];
+        Child(e, key) is { ValueKind: JsonValueKind.Array } array ? array.EnumerateArray() : [];
     private static string? String(JsonElement e, string key) =>
-        Child(e,key) is { ValueKind:JsonValueKind.String } value ? value.GetString() : null;
+        Child(e, key) is { ValueKind: JsonValueKind.String } value ? value.GetString() : null;
     private static long? Number(JsonElement e, string key) =>
-        Child(e,key) is { ValueKind:JsonValueKind.Number } value && value.TryGetInt64(out var number) ? number : null;
-    private static bool Enabled(JsonElement e, string key) => Child(e,key).ValueKind == JsonValueKind.True || Number(e,key) == 1;
+        Child(e, key) is { ValueKind: JsonValueKind.Number } value && value.TryGetInt64(out var number) ? number : null;
+    private static bool Enabled(JsonElement e, string key) => Child(e, key).ValueKind == JsonValueKind.True || Number(e, key) == 1;
 
     public void Dispose() => _client.Dispose();
 }

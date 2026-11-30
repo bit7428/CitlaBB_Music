@@ -11,6 +11,9 @@ TestResults/
 *.db-journal
 *.sqlite
 *.sqlite3
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite-journal
 *.part
 *.audio
 *.log
@@ -19,5 +22,10 @@ TestResults/
 cookies*.txt
 cookies*.json
 session*.json
+Cookies
+Cookies-journal
+*.pfx
+*.p12
+*.lnk
 .env
 .env.*

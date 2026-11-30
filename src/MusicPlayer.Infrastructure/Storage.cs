@@ -4,7 +4,7 @@ using MusicPlayer.Domain;
 
 namespace MusicPlayer.Infrastructure;
 
-public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionStore, IAudioCacheStore
+public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionStore, IAudioCacheStore, IHistoryRepository
 {
     private readonly string cacheRoot;
     private readonly string connectionString;
@@ -12,14 +12,18 @@ public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionSto
     // HTTP downloads run outside it so a slow download never holds up playlist edits.
     private readonly object gate = new();
 
-    public LocalStore(string root)
+    private readonly TimeProvider clock;
+
+    public LocalStore(string root, TimeProvider? clock = null)
     {
+        this.clock = clock ?? TimeProvider.System;
         root = Path.GetFullPath(root);
         cacheRoot = Path.Combine(root, "Audio");
         connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = Path.Combine(root, "music.db"),
-            ForeignKeys = true, Pooling = false
+            ForeignKeys = true,
+            Pooling = false
         }.ToString();
     }
 
@@ -30,7 +34,9 @@ public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionSto
             ct.ThrowIfCancellationRequested();
             using var db = new SqliteConnection(connectionString);
             db.Open();
-            return action(db);
+            try { return action(db); }
+            catch (SqliteException error) when (error.SqliteErrorCode == 13)
+            { throw new CacheDiskFullException(error); }
         }
     }, ct);
 
@@ -63,11 +69,16 @@ public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionSto
         await Work(db =>
         {
             using var tx = db.BeginTransaction();
-            var assembly = typeof(LocalStore).Assembly;
-            using var resource = assembly.GetManifestResourceStream("MusicPlayer.Infrastructure.StorageSchema.sql")
-                ?? throw new InvalidOperationException("缺少数据库结构文件");
-            using var reader = new StreamReader(resource);
-            Execute(db, tx, reader.ReadToEnd());
+            var version = Convert.ToInt32(Scalar(db, tx, "PRAGMA user_version"));
+            if (version > 2) throw new InvalidDataException("此数据库来自更新版本。");
+            if (version < 2)
+            {
+                RunSchema(db, tx, "StorageSchema.sql");
+                foreach (var id in FileIds(db, tx, "SELECT FileId FROM AudioCache"))
+                    if (!Guid.TryParseExact(id, "N", out _) || !File.Exists(AudioPath(id)))
+                        Execute(db, tx, "DELETE FROM AudioCache WHERE FileId=$p0", id);
+                RunSchema(db, tx, "LibraryMigration.sql");
+            }
             Execute(db, tx, "INSERT INTO Playlists(Id,Name,IsDefault) VALUES($p0,'默认歌单',1) ON CONFLICT(Id) DO NOTHING",
                 Playlist.DefaultId.ToString());
             tx.Commit();
@@ -76,10 +87,18 @@ public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionSto
         }, ct).ConfigureAwait(false);
     }
 
+    private static void RunSchema(SqliteConnection db, SqliteTransaction tx, string name)
+    {
+        using var resource = typeof(LocalStore).Assembly.GetManifestResourceStream("MusicPlayer.Infrastructure." + name)
+            ?? throw new InvalidOperationException("缺少数据库结构文件。");
+        using var reader = new StreamReader(resource);
+        Execute(db, tx, reader.ReadToEnd());
+    }
+
     public Task<IReadOnlyList<Playlist>> ListAsync(CancellationToken ct) => Work<IReadOnlyList<Playlist>>(db =>
     {
         using var command = Command(db, null, """
-            SELECT p.Id,p.Name,t.Bvid,t.Cid,t.Title FROM Playlists p
+            SELECT p.Id,p.Name,t.Bvid,t.Part,t.Title FROM Playlists p
             LEFT JOIN PlaylistItems m ON m.PlaylistId=p.Id LEFT JOIN Tracks t ON t.Id=m.TrackId
             ORDER BY p.IsDefault DESC,p.rowid,m.Position
             """);
@@ -95,43 +114,71 @@ public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionSto
                 playlists.Add(playlist);
             }
             if (!reader.IsDBNull(2))
-                playlist.Add(new(new(reader.GetString(2), reader.GetInt64(3)), reader.GetString(4)));
+                playlist.Add(new(new(reader.GetString(2), reader.GetInt32(3)), reader.GetString(4)));
         }
         return playlists;
     }, ct);
 
-    public Task<Guid> CreateAsync(string name, CancellationToken ct) => Work(db =>
-    {
-        var playlist = new Playlist(Guid.NewGuid(), name);
-        Execute(db, null, "INSERT INTO Playlists(Id,Name) VALUES($p0,$p1)", playlist.Id.ToString(), playlist.Name);
-        return playlist.Id;
-    }, ct);
+    public async Task<Guid> CreateAsync(string name, CancellationToken ct) =>
+        (await AddRangeAsync(null, name, [], ct).ConfigureAwait(false)).PlaylistId;
 
-    public Task<bool> AddAsync(Guid id, PlaylistItem item, CancellationToken ct) => Work(db =>
+    public async Task<bool> AddAsync(Guid id, PlaylistItem item, CancellationToken ct) =>
+        (await AddRangeAsync(id, null, [item], ct).ConfigureAwait(false)).Added > 0;
+
+    private const string FindTrack = "SELECT Id FROM Tracks WHERE Bvid=$p0 AND Part=$p1";
+
+    private static long EnsureTrack(SqliteConnection db, SqliteTransaction tx, TrackRef track, string? title)
+    {
+        Execute(db, tx, """
+            INSERT INTO Tracks(Bvid,Part,Title) VALUES($p0,$p1,COALESCE($p2,$p0))
+            ON CONFLICT(Bvid,Part) DO UPDATE SET Title=COALESCE($p2,Title)
+            """, track.Bvid, track.Part, (object?)title ?? DBNull.Value);
+        return (long)Scalar(db, tx, FindTrack, track.Bvid, track.Part)!;
+    }
+
+    public Task<BatchResult> AddRangeAsync(Guid? id, string? newName, IReadOnlyList<PlaylistItem> items,
+        CancellationToken ct) => Work(db =>
     {
         using var tx = db.BeginTransaction();
-        Execute(db, tx, """
-            INSERT INTO Tracks(Bvid,Cid,Title) VALUES($p0,$p1,$p2)
-            ON CONFLICT(Bvid,Cid) DO UPDATE SET Title=excluded.Title
-            """, item.Track.Bvid, item.Track.Cid, item.Title);
-        var changed = Execute(db, tx, """
-            INSERT INTO PlaylistItems(PlaylistId,TrackId,Position)
-            SELECT $p0,Id,(SELECT COALESCE(MAX(Position),-1)+1 FROM PlaylistItems WHERE PlaylistId=$p0)
-            FROM Tracks WHERE Bvid=$p1 AND Cid=$p2
-            ON CONFLICT(PlaylistId,TrackId) DO NOTHING
-            """, id.ToString(), item.Track.Bvid, item.Track.Cid);
+        var target = id ?? Guid.NewGuid();
+        if (id is null)
+        {
+            var playlist = new Playlist(target, newName ?? "");
+            Execute(db, tx, "INSERT INTO Playlists(Id,Name) VALUES($p0,$p1)", target.ToString(), playlist.Name);
+        }
+        else if (Scalar(db, tx, "SELECT 1 FROM Playlists WHERE Id=$p0", target.ToString()) is null)
+            throw new InvalidOperationException("目标歌单已删除。");
+
+        var next = (long)Scalar(db, tx, "SELECT COALESCE(MAX(Position),-1)+1 FROM PlaylistItems WHERE PlaylistId=$p0", target.ToString())!;
+        var added = 0;
+        foreach (var item in items.DistinctBy(i => i.Track))
+        {
+            ct.ThrowIfCancellationRequested();
+            var trackId = EnsureTrack(db, tx, item.Track, item.Title);
+            added += Execute(db, tx, """
+                INSERT INTO PlaylistItems(PlaylistId,TrackId,Position) VALUES($p0,$p1,$p2)
+                ON CONFLICT(PlaylistId,TrackId) DO NOTHING
+                """, target.ToString(), trackId, next + added);
+            Execute(db, tx, "DELETE FROM TemporaryTracks WHERE TrackId=$p0", trackId);
+        }
+        ct.ThrowIfCancellationRequested();
         tx.Commit();
-        return changed > 0;
+        return new BatchResult(target, added, items.Count - added);
     }, ct);
 
-    public Task RemoveAsync(Guid id, TrackRef track, CancellationToken ct) => Work(db =>
+    public Task RemoveAsync(Guid id, TrackRef track, CancellationToken ct) => RemoveRangeAsync(id, [track], ct);
+
+    public Task RemoveRangeAsync(Guid id, IReadOnlyList<TrackRef> tracks, CancellationToken ct) => Work(db =>
     {
         using var tx = db.BeginTransaction();
-        Execute(db, tx, """
-            DELETE FROM PlaylistItems WHERE PlaylistId=$p0 AND
-            TrackId=(SELECT Id FROM Tracks WHERE Bvid=$p1 AND Cid=$p2)
-            """, id.ToString(), track.Bvid, track.Cid);
-        CollectOrphans(db, tx);
+        foreach (var track in tracks.Distinct())
+        {
+            ct.ThrowIfCancellationRequested();
+            Execute(db, tx, """
+                DELETE FROM PlaylistItems WHERE PlaylistId=$p0 AND TrackId=(SELECT Id FROM Tracks WHERE Bvid=$p1 AND Part=$p2)
+                """, id.ToString(), track.Bvid, track.Part);
+        }
+        ReclaimUnreferenced(db, tx);
         return true;
     }, ct);
 
@@ -143,21 +190,45 @@ public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionSto
             new Playlist(id, name).EnsureDeletable();
             Execute(db, tx, "DELETE FROM Playlists WHERE Id=$p0", id.ToString());
         }
-        CollectOrphans(db, tx);
+        ReclaimUnreferenced(db, tx);
         return true;
     }, ct);
 
-    private void CollectOrphans(SqliteConnection db, SqliteTransaction tx)
+    public Task RecordAsync(PlaylistItem item, DateTimeOffset startedAt, CancellationToken ct) => Work(db =>
     {
-        const string orphanIds = "SELECT Id FROM Tracks t WHERE NOT EXISTS(SELECT 1 FROM PlaylistItems m WHERE m.TrackId=t.Id)";
-        using var select = Command(db, tx, $"SELECT Bvid,Cid FROM Tracks WHERE Id IN ({orphanIds})");
-        var tracks = new HashSet<TrackRef>();
-        using (var reader = select.ExecuteReader())
-            while (reader.Read()) tracks.Add(new(reader.GetString(0), reader.GetInt64(1)));
-        var files = FileIds(db, tx, $"SELECT FileId FROM AudioCache WHERE TrackId IN ({orphanIds})");
-        Execute(db, tx, $"DELETE FROM Tracks WHERE Id IN ({orphanIds})");
+        using var tx = db.BeginTransaction();
+        var trackId = EnsureTrack(db, tx, item.Track, item.Title);
+        Execute(db, tx, "INSERT INTO PlayHistory(TrackId,Title,StartedAt) VALUES($p0,$p1,$p2)",
+            trackId, item.Title, startedAt.ToUnixTimeMilliseconds());
+        Execute(db, tx, "DELETE FROM PlayHistory WHERE Id <= (SELECT Id FROM PlayHistory ORDER BY Id DESC LIMIT 1 OFFSET $p0)",
+            HistoryEntry.RetentionLimit);
         tx.Commit();
-        CancelDownloads(k => tracks.Contains(k.Track));
-        foreach (var file in files) Retire(file);
-    }
+        return true;
+    }, ct);
+
+    public Task<IReadOnlyList<HistoryEntry>> HistoryAsync(CancellationToken ct) => Work<IReadOnlyList<HistoryEntry>>(db =>
+    {
+        using var cmd = Command(db, null, """
+            SELECT h.Id,t.Bvid,t.Part,h.Title,h.StartedAt FROM PlayHistory h JOIN Tracks t ON t.Id=h.TrackId
+            ORDER BY h.Id DESC
+            """);
+        using var reader = cmd.ExecuteReader();
+        var rows = new List<HistoryEntry>();
+        while (reader.Read())
+            rows.Add(new(reader.GetInt64(0), new(new(reader.GetString(1), reader.GetInt32(2)), reader.GetString(3)),
+                DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(4))));
+        return rows;
+    }, ct);
+
+    public Task DeleteHistoryAsync(IReadOnlyList<long> ids, CancellationToken ct) => Work(db =>
+    {
+        using var tx = db.BeginTransaction();
+        foreach (var id in ids.Distinct())
+        {
+            ct.ThrowIfCancellationRequested();
+            Execute(db, tx, "DELETE FROM PlayHistory WHERE Id=$p0", id);
+        }
+        tx.Commit();
+        return true;
+    }, ct);
 }

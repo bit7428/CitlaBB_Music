@@ -12,6 +12,7 @@ public partial class MainWindow : Window
     private readonly PlayerViewModel model;
     private readonly IBilibiliGateway gateway;
     private readonly IPlayerPreferences preferences;
+    private readonly TrayController tray;
     private FloatingWindow? floating;
     private bool closePending;
     private bool settingsPending;
@@ -25,6 +26,7 @@ public partial class MainWindow : Window
         this.preferences = preferences;
         InitializeComponent();
         DataContext = model;
+        tray = new TrayController(this, RestoreMain, ExitPlayer);
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -90,6 +92,7 @@ public partial class MainWindow : Window
 
     internal void PrepareExit()
     {
+        tray.Dispose();
         exiting = true;
         floating?.PrepareExit();
     }
@@ -187,8 +190,13 @@ public partial class MainWindow : Window
     private void AddToList(object sender, RoutedEventArgs e)
     {
         if (((Button)sender).DataContext is not SearchHit hit) return;
-        var field = new ComboBox { ItemsSource = model.Playlists, DisplayMemberPath = "Name",
-            SelectedItem = model.Playlists.FirstOrDefault(p => p.Id == Playlist.DefaultId), MinHeight = 32 };
+        var field = new ComboBox
+        {
+            ItemsSource = model.Playlists,
+            DisplayMemberPath = "Name",
+            SelectedItem = model.Playlists.FirstOrDefault(p => p.Id == Playlist.DefaultId),
+            MinHeight = 32
+        };
         if (Prompt("加入歌单", hit.Title, field) && field.SelectedItem is Playlist list)
             Run(() => model.AddAsync(hit, list.Id));
     }
@@ -224,13 +232,24 @@ public partial class MainWindow : Window
 
     private bool Prompt(string title, string label, Control field)
     {
-        var dialog = new Window { Owner = this, Title = title, Width = 360, SizeToContent = SizeToContent.Height,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize };
+        var dialog = new Window
+        {
+            Owner = this,
+            Title = title,
+            Width = 360,
+            SizeToContent = SizeToContent.Height,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ResizeMode = ResizeMode.NoResize
+        };
         var panel = new StackPanel { Margin = new Thickness(20) };
-        panel.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,0,0,10) });
+        panel.Children.Add(new TextBlock { Text = label, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 10) });
         panel.Children.Add(field);
-        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(0,12,0,0) };
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            Margin = new Thickness(0, 12, 0, 0)
+        };
         var ok = new Button { Content = "确定", IsDefault = true, Style = (Style)FindResource("Primary") };
         ok.Click += (_, _) => dialog.DialogResult = true;
         buttons.Children.Add(new Button { Content = "取消", IsCancel = true });

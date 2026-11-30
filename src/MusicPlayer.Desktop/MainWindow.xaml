@@ -24,6 +24,7 @@
    <Grid.ColumnDefinitions><ColumnDefinition Width="195"/><ColumnDefinition/></Grid.ColumnDefinitions>
    <Border Background="#EAF0E8" Padding="13,20">
     <DockPanel>
+     <Button DockPanel.Dock="Bottom" Content="导入 B 站收藏夹" Click="ImportFavorites" Margin="2,12,2,0"/>
      <Grid DockPanel.Dock="Top" Margin="4,0,0,12"><TextBlock Text="我的歌单" VerticalAlignment="Center" FontWeight="Bold"/><Button HorizontalAlignment="Right" Content="＋" ToolTip="新建歌单" AutomationProperties.Name="新建歌单" Click="CreateList"/></Grid>
      <ListBox x:Name="LibraryPicker" AutomationProperties.Name="我的歌单" ItemsSource="{Binding Playlists}" SelectedItem="{Binding Current, Mode=OneWay}" SelectionChanged="ListChanged">
       <ListBox.ItemTemplate><DataTemplate><TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis" Padding="8,11"/></DataTemplate></ListBox.ItemTemplate>
@@ -33,14 +34,25 @@
    <Grid Grid.Column="1" Margin="23,20">
     <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/><RowDefinition/></Grid.RowDefinitions>
     <DockPanel><Button DockPanel.Dock="Right" Style="{StaticResource Primary}" Content="搜索视频" Click="Search"/><TextBox x:Name="Keyword" AutomationProperties.Name="搜索视频关键词" ToolTip="输入视频关键词，按回车搜索" KeyDown="KeywordKey" Margin="0,3,6,3"/></DockPanel>
-    <TextBlock Grid.Row="1" Margin="2,10,0,11" Text="{Binding Status}" MinHeight="19" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+    <DockPanel Grid.Row="1" Margin="2,10,0,11">
+     <Button DockPanel.Dock="Right" Content="空间不足 · 重试缓存" Click="RetryDownloads">
+      <Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+       <Setter Property="Visibility" Value="Collapsed"/>
+       <Style.Triggers><DataTrigger Binding="{Binding CachePaused}" Value="True"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers>
+      </Style></Button.Style>
+     </Button>
+     <TextBlock Text="{Binding Status}" MinHeight="19" VerticalAlignment="Center" Foreground="{StaticResource Muted}" TextTrimming="CharacterEllipsis" AutomationProperties.LiveSetting="Polite"/>
+    </DockPanel>
     <TabControl Grid.Row="2" x:Name="Views" Background="White" BorderBrush="{StaticResource Line}" Padding="12">
      <TabItem Header="歌单曲目" Padding="12,5">
       <DockPanel>
        <DockPanel DockPanel.Dock="Top" Margin="4,6,0,12"><Button DockPanel.Dock="Right" Content="删除歌单" Click="DeleteList" IsEnabled="{Binding CanDelete}"/><TextBlock Text="{Binding Current.Name}" VerticalAlignment="Center" FontSize="23" FontWeight="Bold" TextTrimming="CharacterEllipsis"/></DockPanel>
+       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
+        <Button Content="全选" Click="SelectLibraryRows"/><Button Content="加入歌单" Click="CopyLibraryRows"/><Button Content="批量移除" Click="RemoveLibraryRows"/>
+       </StackPanel>
        <Grid>
         <TextBlock Text="歌单里还没有歌曲" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Muted}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Rows.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-        <ListBox ItemsSource="{Binding Rows}" MouseDoubleClick="PlaySelected" AutomationProperties.Name="歌单曲目">
+        <ListBox x:Name="LibraryRows" SelectionMode="Extended" ItemsSource="{Binding Rows}" MouseDoubleClick="PlaySelected" AutomationProperties.Name="歌单曲目">
          <ListBox.ItemTemplate><DataTemplate><Border Padding="0,6" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"><DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Content="播放" Click="PlayRow"/><Button Click="CacheRow"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Content" Value="缓存"/><Style.Triggers><DataTrigger Binding="{Binding Cached}" Value="True"><Setter Property="Content" Value="清除缓存"/></DataTrigger></Style.Triggers></Style></Button.Style></Button><Button Content="移除" Click="RemoveRow"/></StackPanel>
           <StackPanel VerticalAlignment="Center"><TextBlock Text="{Binding Title}" ToolTip="{Binding Title}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding CacheLabel}" FontSize="11" Foreground="{StaticResource Muted}"/></StackPanel>
@@ -58,6 +70,21 @@
          <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
         </DockPanel></Border>
        </DataTemplate></ListBox.ItemTemplate></ListBox>
+      </DockPanel>
+     </TabItem>
+     <TabItem Header="播放历史" Padding="12,5">
+      <DockPanel>
+       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,4,0,8">
+        <Button Content="全选" Click="SelectHistoryRows"/><Button Content="加入歌单" Click="CopyHistoryRows"/><Button Content="删除记录" Click="DeleteHistoryRows"/>
+       </StackPanel>
+       <ListBox x:Name="HistoryRows" AutomationProperties.Name="播放历史" SelectionMode="Extended" ItemsSource="{Binding History}">
+        <ListBox.ItemTemplate><DataTemplate>
+         <Border Padding="0,5" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"><DockPanel>
+          <Button DockPanel.Dock="Right" Content="回放" Click="ReplayHistory"/>
+          <StackPanel><TextBlock Text="{Binding Item.Title}" ToolTip="{Binding Item.Title}" TextTrimming="CharacterEllipsis"/><TextBlock Text="{Binding StartedAt.LocalDateTime, StringFormat={}{0:yyyy-MM-dd HH:mm}}" Foreground="{StaticResource Muted}" FontSize="11"/></StackPanel>
+         </DockPanel></Border>
+        </DataTemplate></ListBox.ItemTemplate>
+       </ListBox>
       </DockPanel>
      </TabItem>
     </TabControl>

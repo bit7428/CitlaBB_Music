@@ -6,10 +6,27 @@ using MusicPlayer.Domain;
 
 namespace MusicPlayer.Desktop;
 
-public sealed record TrackRow(PlaylistItem Item, bool Cached)
+public sealed class TrackRow(PlaylistItem item) : INotifyPropertyChanged
 {
+    public PlaylistItem Item { get; } = item;
     public string Title => Item.Title;
-    public string CacheLabel => Cached ? "已缓存" : "在线";
+    public bool Cached { get; private set; }
+    public string CacheLabel { get; private set; } = "待缓存";
+    public event PropertyChangedEventHandler? PropertyChanged;
+    public void Update(bool cached, CacheState? state)
+    {
+        var label = state switch
+        {
+            CacheState.Downloading => cached ? "已缓存 · 核对音质" : "缓存中",
+            CacheState.DiskFull => "磁盘空间不足 · 已暂停",
+            CacheState.Failed => cached ? "已缓存 · 更新失败" : "缓存失败 · 可重试",
+            CacheState.NotAllowed => "来源仅允许在线播放",
+            CacheState.Cleared => "已清除",
+            _ => cached ? "已缓存" : "待缓存"
+        };
+        if (Cached != cached) { Cached = cached; PropertyChanged?.Invoke(this, new(nameof(Cached))); }
+        if (CacheLabel != label) { CacheLabel = label; PropertyChanged?.Invoke(this, new(nameof(CacheLabel))); }
+    }
 }
 
 public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
@@ -19,11 +36,17 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private readonly IAudioCacheStore cache;
     private readonly IBilibiliGateway gateway;
     private readonly PlaybackController playback;
-    private readonly CacheDownload downloads;
+    private readonly IHistoryRepository history;
+    private readonly ITrackImportSource favorites;
+    private readonly LibraryImport importer;
+    private readonly DispatcherTimer cacheTimer;
+    private bool readingCache;
+    private int cacheDirty;
+    private int historyVersion;
+    public IReadOnlyList<HistoryEntry> History { get; private set; } = [];
     private readonly SearchCoordinator searches = new();
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource accountScope = new();
-    private CancellationTokenSource? selection;
     private readonly Dispatcher ui;
     private readonly IPlayerPreferences preferences;
     private readonly DispatcherTimer volumeTimer;
@@ -33,7 +56,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     public PlayerViewModel(IPlaylistRepository library, IAccountSessionStore accounts,
         IAudioCacheStore cache, IBilibiliGateway gateway, PlaybackController playback, Dispatcher ui,
-        IPlayerPreferences preferences)
+        IPlayerPreferences preferences, IHistoryRepository history, ITrackImportSource favorites)
     {
         this.library = library;
         this.accounts = accounts;
@@ -43,9 +66,15 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         this.ui = ui;
         this.preferences = preferences;
         volumeTimer = new DispatcherTimer(DispatcherPriority.Background, ui)
-            { Interval = TimeSpan.FromMilliseconds(350) };
+        { Interval = TimeSpan.FromMilliseconds(350) };
         volumeTimer.Tick += (_, _) => SaveVolume();
-        downloads = new(gateway, cache);
+        this.history = history;
+        this.favorites = favorites;
+        importer = new(library);
+        cacheTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(250) };
+        cacheTimer.Tick += ReadCacheState;
+        playback.Downloads.Changed += CacheChanged;
+        playback.HistoryChanged += OnHistoryChanged;
         playback.Changed += OnPlayback;
     }
 
@@ -72,6 +101,12 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public string PauseLabel { get; private set; } = "暂停";
     public bool HasTrack { get; private set; }
     public bool CanSkip { get; private set; }
+    public bool CachePaused => playback.Downloads.WritesPaused;
+    public void ResumeDownloads()
+    {
+        playback.Downloads.RetryFailed();
+        Notify(nameof(CachePaused));
+    }
     private IReadOnlySet<TrackRef> cached = new HashSet<TrackRef>();
     public CancellationToken Closing => lifetime.Token;
 
@@ -123,11 +158,55 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             Report(error.Message);
         }
         await RefreshAsync();
+        await RefreshHistoryAsync();
+    }
+
+    private void OnHistoryChanged() => ui.BeginInvoke(async () =>
+    {
+        if (lifetime.IsCancellationRequested) return;
+        try { await RefreshHistoryAsync(); }
+        catch (OperationCanceledException) { }
+        catch { Report("读取播放历史失败。"); }
+    });
+
+    private async Task RefreshHistoryAsync()
+    {
+        var version = ++historyVersion;
+        var rows = await history.HistoryAsync(Closing);
+        if (version != historyVersion) return;
+        History = rows;
+        Notify(nameof(History));
+    }
+
+    private void CacheChanged()
+    {
+        if (Interlocked.Exchange(ref cacheDirty, 1) == 0)
+            ui.BeginInvoke(() => { if (!lifetime.IsCancellationRequested) cacheTimer.Start(); });
+    }
+
+    private async void ReadCacheState(object? sender, EventArgs e)
+    {
+        if (readingCache) return;
+        cacheTimer.Stop();
+        Interlocked.Exchange(ref cacheDirty, 0);
+        var session = Session;
+        Notify(nameof(CachePaused));
+        if (session is null || lifetime.IsCancellationRequested) return;
+        readingCache = true;
+        try
+        {
+            var tracks = await cache.CachedTracksAsync(session.Account.Uid, Closing);
+            if (Session != session) return;
+            cached = tracks;
+            foreach (var row in Rows) row.Update(cached.Contains(row.Item.Track), playback.Downloads.StateOf(row.Item.Track));
+        }
+        catch (OperationCanceledException) { }
+        catch { Report("读取缓存状态失败。"); }
+        finally { readingCache = false; }
     }
 
     private void CancelAccountWork()
     {
-        selection?.Cancel();
         accountScope.Cancel();
         accountScope.Dispose();
         accountScope = CancellationTokenSource.CreateLinkedTokenSource(Closing);
@@ -182,6 +261,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         foreach (var old in Playlists)
             playback.UpdatePlaylist(old.Id, lists.FirstOrDefault(p => p.Id == old.Id));
         Playlists = lists;
+        playback.Downloads.SyncMembers(lists.SelectMany(p => p.Items).Select(i => i.Track));
         cached = hits;
         Notify(nameof(Playlists));
         SelectPlaylist(lists.FirstOrDefault(p => p.Id == id) ?? lists.FirstOrDefault());
@@ -190,7 +270,8 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public void SelectPlaylist(Playlist? playlist)
     {
         Current = playlist;
-        Rows = playlist?.Items.Select(t => new TrackRow(t, cached.Contains(t.Track))).ToList() ?? [];
+        Rows = playlist?.Items.Select(t => new TrackRow(t)).ToList() ?? [];
+        foreach (var row in Rows) row.Update(cached.Contains(row.Item.Track), playback.Downloads.StateOf(row.Item.Track));
         Notify(nameof(Current));
         Notify(nameof(Rows));
         Notify(nameof(CanDelete));
@@ -224,29 +305,55 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         Notify(nameof(CanPreviousPage)); Notify(nameof(CanNextPage));
     }
 
-    public async Task PreviewAsync(SearchHit hit)
+    public Task PreviewAsync(SearchHit hit) => ReplayAsync(new(new(hit.Bvid), hit.Title));
+
+    public Task ReplayAsync(PlaylistItem item)
     {
-        var session = RequireAccount();
-        selection?.Cancel();
-        using var request = CancellationTokenSource.CreateLinkedTokenSource(accountScope.Token);
-        selection = request;
-        try
-        {
-            var track = await gateway.DetailAsync(session, hit, request.Token);
-            request.Token.ThrowIfCancellationRequested();
-            await playback.PreviewAsync(track);
-        }
-        finally { if (selection == request) selection = null; }
+        RequireAccount();
+        return playback.PreviewAsync(item);
     }
 
     public async Task AddAsync(SearchHit hit, Guid id)
     {
-        var token = accountScope.Token;
-        var track = await gateway.DetailAsync(RequireAccount(), hit, token);
-        token.ThrowIfCancellationRequested();
-        bool added = await library.AddAsync(id, track, token);
+        RequireAccount();
+        await BatchAddAsync(id, [new(new(hit.Bvid), hit.Title)]);
+    }
+
+    public async Task BatchAddAsync(Guid target, IReadOnlyList<PlaylistItem> items)
+    {
+        var result = await library.AddRangeAsync(target, null, items, Closing);
         await RefreshAsync();
-        Report(added ? "已加入歌单。" : "已加入。");
+        Report($"新增 {result.Added} 首，已加入 {result.Duplicates} 首。");
+    }
+
+    public async Task BatchRemoveAsync(Guid playlist, IReadOnlyList<TrackRef> items)
+    {
+        await library.RemoveRangeAsync(playlist, items, Closing);
+        await RefreshAsync();
+    }
+
+    public async Task RemoveHistoryAsync(IReadOnlyList<long> ids)
+    {
+        await history.DeleteHistoryAsync(ids, Closing);
+        await RefreshHistoryAsync();
+    }
+
+    public async Task<IReadOnlyList<ImportFolder>> FoldersAsync()
+    {
+        var token = accountScope.Token;
+        var folders = await favorites.FoldersAsync(RequireAccount(), token);
+        token.ThrowIfCancellationRequested();
+        return folders;
+    }
+
+    public async Task ImportAsync(ImportFolder folder, Guid? target, string? newName)
+    {
+        var token = accountScope.Token;
+        Report("正在读取收藏夹…");
+        var result = await importer.ImportAsync(favorites, RequireAccount(), folder, target, newName, token);
+        token.ThrowIfCancellationRequested();
+        await RefreshAsync(result.PlaylistId);
+        Report($"导入完成 · 新增 {result.Added} 首，重复 {result.Duplicates} 首，不可用 {result.Unavailable} 条。");
     }
 
     public async Task CreateAsync(string name) =>
@@ -272,13 +379,16 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     {
         var account = RequireAccount();
         Report("正在缓存 · " + row.Title);
-        await downloads.SaveAsync(account, row.Item.Track, accountScope.Token);
+        playback.Downloads.Retry(row.Item.Track);
+        var source = await playback.Downloads.PrepareAsync(account, row.Item.Track, accountScope.Token);
+        if (!source.OfflineAllowed) throw new GatewayException(FailureKind.Denied, "来源仅允许在线播放。");
         await RefreshAsync();
-        Report("缓存已完成。");
+        Report(cached.Contains(row.Item.Track) ? "缓存已完成。" : "磁盘空间不足，缓存已暂停。");
     }
 
     public async Task ClearAsync(TrackRow row)
     {
+        playback.Downloads.Suppress(row.Item.Track);
         await cache.ClearAsync(RequireAccount().Account.Uid, row.Item.Track, accountScope.Token);
         await RefreshAsync();
         Report("已清除缓存。");
@@ -287,12 +397,11 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public Task PlayAsync(TrackRow row)
     {
         RequireAccount();
-        selection?.Cancel();
         return Current is null ? Task.CompletedTask : playback.PlayAsync(Current, row.Item.Track);
     }
 
-    public Task NextAsync() { selection?.Cancel(); return playback.NextAsync(); }
-    public Task PreviousAsync() { selection?.Cancel(); return playback.PreviousAsync(); }
+    public Task NextAsync() => playback.NextAsync();
+    public Task PreviousAsync() => playback.PreviousAsync();
     public void Pause() => playback.PauseOrResume();
     public void Mode(PlaybackMode mode) => playback.ChangeMode(mode);
 
@@ -313,6 +422,9 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         volumeWrite.GetAwaiter().GetResult();
         lifetime.Cancel();
         accountScope.Cancel();
+        cacheTimer.Stop();
+        playback.Downloads.Changed -= CacheChanged;
+        playback.HistoryChanged -= OnHistoryChanged;
         searches.Dispose();
         playback.Changed -= OnPlayback;
         accountScope.Dispose();
