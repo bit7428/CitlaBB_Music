@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Citla · 曜夜 暗色界面设计稿</title>
+<style>
+  :root{
+    --void:#13111C;
+    --void-deep:#0D0B13;
+    --panel:#211B30;
+    --panel-2:#1A1527;
+    --panel-3:#2A2140;
+    --line:#352C49;
+    --line-soft:#2A2239;
+    --accent:#C9B2FF;
+    --accent-strong:#B295FF;
+    --accent-dim:rgba(201,178,255,.12);
+    --text:#F5F1FF;
+    --text-2:#D2C8E6;
+    --text-3:#A296B8;
+    --text-4:#9184A9;
+    --ok:#8FD9BE;
+    --warn:#F0C783;
+    --danger:#FF9FB1;
+    --ui:"Segoe UI Variable Text","Segoe UI","Microsoft YaHei UI","Microsoft YaHei",sans-serif;
+    --display:"Iowan Old Style","Palatino Linotype",Georgia,"Microsoft YaHei UI",serif;
+    --mono:"Cascadia Code","Cascadia Mono",Consolas,monospace;
+    --row:48px;
+    --radius:10px;
+    --radius-lg:14px;
+  }
+  *{box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{
+    margin:0;
+    min-width:1472px;
+    background:var(--void-deep);
+    color:var(--text);
+    font-family:var(--ui);
+    font-size:14px;
+    -webkit-font-smoothing:antialiased;
+    text-rendering:optimizeLegibility;
+  }
+  button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+  input{font:inherit;color:inherit}
+  svg{display:block}
+  a{color:inherit;text-decoration:none}
+  .ico{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round;flex:none}
+  .ico.sm{width:15px;height:15px}
+  .ico.xs{width:12px;height:12px}
+  .ico.fill{fill:currentColor;stroke:none}
+
+  /* ---------- Design atlas shell ---------- */
+  .atlas-rail{
+    position:fixed;inset:0 auto 0 0;width:216px;padding:28px 20px 24px;
+    background:#0C0A12;border-right:1px solid #211B30;
+    display:flex;flex-direction:column;gap:28px;z-index:20;
+  }
+  .rail-brand{display:flex;align-items:center;gap:11px}
+  .rail-brand .mark{width:34px;height:34px;flex:none}
+  .rail-name{font-family:var(--display);font-size:24px;line-height:1;letter-spacing:.01em}
+  .rail-kicker{font-size:8px;letter-spacing:.24em;color:var(--text-4);margin-top:5px;text-transform:uppercase}
+  .rail-label{font-size:9px;letter-spacing:.2em;color:#6F6385;text-transform:uppercase;margin-bottom:9px}
+  .rail-nav{display:flex;flex-direction:column;gap:2px}
+  .rail-nav a{
+    display:flex;align-items:center;gap:9px;min-height:34px;padding:0 9px;
+    border-radius:6px;color:var(--text-3);font-size:11.5px;line-height:1.3;
+  }
+  .rail-nav a:hover{background:#171220;color:var(--text-2)}
+  .rail-nav a.active{background:var(--accent-dim);color:var(--accent)}
+  .rail-nav .n{width:18px;font-family:var(--mono);font-size:9px;color:currentColor;opacity:.75}
+  .rail-nav.active .n{opacity:1}
+  .rail-foot{margin-top:auto;border-top:1px solid #211B30;padding-top:15px;color:#7E7294;font-size:10px;line-height:1.7}
+  .rail-foot b{color:var(--text-2);font-weight:500}
+  .rail-foot .swatches{display:flex;gap:4px;margin-bottom:10px}
+  .rail-foot .swatches i{width:16px;height:16px;border-radius:3px;border:1px solid rgba(255,255,255,.08)}
+  .atlas-main{margin-left:216px;padding:38px 28px 90px}
+  .atlas-head,.board-section{width:1200px;margin-left:auto;margin-right:auto}
+  .atlas-head{margin-bottom:50px}
+  .eyebrow{font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--text-4);margin:0 0 13px}
+  .atlas-head h1{
+    margin:0;font-family:var(--display);font-size:45px;line-height:1.06;font-weight:500;letter-spacing:.01em;
+    color:var(--text);
+  }
+  .atlas-head h1 em{font-style:normal;color:var(--accent)}
+  .atlas-head .lede{max-width:760px;margin:16px 0 0;color:var(--text-3);font-size:14px;line-height:1.85}
+  .atlas-head .lede b{color:var(--text-2);font-weight:500}
+  .meta-row{display:flex;gap:28px;margin-top:26px;padding-top:18px;border-top:1px solid #241E32}
+  .meta-item{font-size:10.5px;color:var(--text-4);letter-spacing:.04em}
+  .meta-item b{display:block;margin-top:4px;font-size:12px;color:var(--text-2);letter-spacing:0;font-weight:500}
+  .palette{display:flex;gap:7px;margin-top:26px;flex-wrap:wrap}
+  .swatch{display:flex;align-items:center;gap:8px;height:34px;padding:0 11px 0 7px;border:1px solid #2C243D;border-radius:6px;background:#12101A}
+  .swatch i{width:20px;height:20px;border-radius:4px;border:1px solid rgba(255,255,255,.1)}
+  .swatch span{font-family:var(--mono);font-size:9.5px;color:var(--text-3)}
+  .swatch b{font-size:10.5px;font-weight:500;color:var(--text-2)}
+  .sec-head{display:flex;align-items:flex-end;gap:14px;margin-bottom:14px}
+  .sec-num{font-family:var(--mono);font-size:10px;color:var(--accent);padding-bottom:4px;letter-spacing:.08em}
+  .sec-head h2{margin:0;font-size:23px;font-weight:600;letter-spacing:.01em}
+  .sec-head p{margin:0 0 3px auto;color:var(--text-4);font-size:11px;letter-spacing:.02em}
+  .board-section{margin-bottom:74px;scroll-margin-top:24px}
+  .board{
+    width:1200px;background:var(--void);border:1px solid #2E2640;border-radius:var(--radius-lg);
+    box-shadow:0 30px 80px rgba(0,0,0,.38);
+  }
+  .notes{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:16px;padding:0 2px}
+  .note{border-left:1px solid #302744;padding-left:12px}
+  .note b{display:block;font-size:11px;color:var(--text-2);font-weight:600;margin-bottom:4px}
+  .note span{display:block;font-size:10.5px;line-height:1.65;color:var(--text-4)}
+  .notes.two{grid-template-columns:repeat(2,1fr)}
+  .atlas-footer{width:1200px;margin:0 auto;padding-top:24px;border-top:1px solid #211B30;color:#716585;font-size:10.5px;display:flex;justify-content:space-between}
+
+  /* ---------- Shared app chrome ---------- */
+  .app{
+    position:relative;width:1200px;height:820px;overflow:hidden;
+    background:var(--void);color:var(--text);
+    display:flex;flex-direction:column;border-radius:var(--radius-lg);
+  }
+  .app-header{
+    position:relative;flex:0 0 88px;height:88px;display:flex;align-items:center;
+    padding:0 20px 0 22px;border-bottom:1px solid var(--line-soft);
+    background:linear-gradient(90deg,#17121F 0%,#13111C 46%,#171220 100%);
+    overflow:hidden;
+  }
+  .brand{position:relative;z-index:3;display:flex;align-items:center;gap:12px;flex:0 0 214px}
+  .brand .mark{width:35px;height:35px;flex:none;filter:drop-shadow(0 0 16px rgba(201,178,255,.12))}
+  .brand-name{font-family:var(--display);font-size:29px;line-height:.88;letter-spacing:.015em;color:#FBF8FF}
+  .brand-sub{font-size:8px;letter-spacing:.25em;color:#9B8DAF;margin-top:7px;text-transform:uppercase}
+  .header-sky{position:absolute;right:0;top:0;width:760px;height:88px;z-index:0;pointer-events:none}
+  .header-sky::after{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(90deg,rgba(19,17,28,0) 0%,rgba(19,17,28,.04) 58%,rgba(19,17,28,.58) 100%);
+  }
+  .header-actions{position:relative;z-index:3;margin-left:auto;display:flex;align-items:center;gap:7px}
+  .account-pill{
+    display:flex;align-items:center;gap:8px;height:36px;padding:0 10px 0 5px;
+    border:1px solid #403553;border-radius:999px;background:rgba(33,27,48,.88);
+    color:var(--text-2);font-size:12px;margin-right:4px;
+  }
+  .avatar{
+    width:27px;height:27px;border-radius:50%;display:grid;place-items:center;flex:none;
+    background:radial-gradient(circle at 35% 28%,#E6DAFF 0 22%,#B99CF4 23% 54%,#4A3570 55% 100%);
+    color:#221A33;font-size:11px;font-weight:700;box-shadow:inset 0 0 0 1px rgba(255,255,255,.32);
+  }
+  .account-pill .chev{color:#8E80A8;margin-left:2px}
+  .icon-btn{
+    width:34px;height:34px;border-radius:7px;display:grid;place-items:center;color:var(--text-3);
+    border:1px solid transparent;transition:background .16s,border-color .16s,color .16s;
+  }
+  .icon-btn:hover{background:#251E35;border-color:#382E4E;color:var(--text)}
+  .icon-btn.sm{width:28px;height:28px;border-radius:6px}
+  .caption-divider{width:1px;height:20px;background:#322946;margin:0 5px}
+  .window-controls{display:flex;align-items:center;gap:1px;margin-left:2px}
+  .win-btn{width:29px;height:28px;border-radius:5px;display:grid;place-items:center;color:#8F83A6}
+  .win-btn:hover{background:#2A2139;color:var(--text)}
+  .win-btn.close:hover{background:#5D2637;color:#FFD7DF}
+
+  .app-body{display:flex;flex:1;min-height:0}
+  .sidebar{
+    flex:0 0 236px;width:236px;min-height:0;padding:17px 13px 15px;
+    background:linear-gradient(180deg,#171320 0%,#15111D 100%);
+    border-right:1px solid #241E31;display:flex;flex-direction:column;
+  }
+  .side-head{height:27px;display:flex;align-items:center;justify-content:space-between;padding:0 8px;margin-bottom:7px}
+  .side-head span{font-size:10px;letter-spacing:.17em;color:#9A8CAF;text-transform:uppercase}
+  .side-head .icon-btn{color:#8B7DA2}
+  .playlist-list{display:flex;flex-direction:column;gap:1px}
+  .pl-item{
+    position:relative;height:39px;display:flex;align-items:center;gap:9px;padding:0 9px;border-radius:6px;
+    color:var(--text-3);font-size:13px;text-align:left;width:100%;
+  }
+  .pl-item:hover{background:#1E182B;color:var(--text-2)}
+  .pl-item.active{background:#2A2140;color:var(--text)}
+  .pl-item.active::before{
+    content:"";position:absolute;left:-13px;top:9px;bottom:9px;width:2px;border-radius:0 2px 2px 0;background:var(--accent);
+  }
+  .pl-glyph{width:15px;height:15px;display:grid;place-items:center;flex:none;color:#8B7CA4}
+  .pl-item.active .pl-glyph{color:var(--accent)}
+  .pl-dot{width:4px;height:4px;border-radius:50%;background:currentColor;opacity:.8}
+  .pl-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pl-count{font-family:var(--mono);font-size:10px;color:#9184A9;font-weight:400}
+  .pl-item.active .pl-count{color:#B8A6D6}
+  .side-sep{height:1px;background:#241E31;margin:13px 8px}
+  .side-mini{padding:0 8px;color:#9184A9;font-size:10.5px;line-height:1.6}
+  .side-mini b{color:var(--text-3);font-weight:500}
+  .side-foot{margin-top:auto;padding:0 4px}
+  .cache-note{
+    display:flex;align-items:center;gap:7px;height:26px;padding:0 7px;margin-bottom:7px;
+    color:#A093B5;font-size:10.5px;letter-spacing:.01em;
+  }
+  .dot{width:4px;height:4px;border-radius:50%;flex:none}
+  .dot.ok{background:var(--ok);box-shadow:0 0 0 3px rgba(143,217,190,.09)}
+  .dot.live{background:var(--accent);box-shadow:0 0 0 3px rgba(201,178,255,.1)}
+  .cache-note .sep{color:#5C506F}
+  .side-foot .btn{width:100%;justify-content:center}
+
+  .content{
+    flex:1;min-width:0;min-height:0;padding:18px 24px 0;display:flex;flex-direction:column;overflow:hidden;
+    background:radial-gradient(900px 200px at 78% -70px,rgba(201,178,255,.035),transparent 70%);
+  }
+  .page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:20px;min-height:60px;margin-bottom:4px}
+  .crumb{font-size:10px;letter-spacing:.08em;color:#9184A9;margin-bottom:5px}
+  .crumb span{color:#554A67;margin:0 5px}
+  .page-head h1{margin:0;font-size:27px;line-height:1.15;font-weight:600;letter-spacing:.015em;color:#FBF8FF}
+  .page-meta{display:flex;align-items:center;gap:8px;margin-top:6px;color:var(--text-3);font-size:11px}
+  .page-meta .sep{width:2px;height:2px;border-radius:50%;background:#5F5373}
+  .page-head-right{display:flex;align-items:center;gap:8px;padding-top:13px}
+  .status-pill{
+    display:flex;align-items:center;gap:6px;height:26px;padding:0 9px;border:1px solid #3C3151;border-radius:999px;
+    color:#C4B5DD;background:#1B1627;font-size:10px;
+  }
+  .spin-dot{width:5px;height:5px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 3px rgba(201,178,255,.09)}
+
+  .tabs{flex:0 0 40px;height:40px;display:flex;align-items:stretch;gap:26px;border-bottom:1px solid #2B2339}
+  .tab{
+    position:relative;display:flex;align-items:center;gap:7px;color:#A296B8;font-size:12px;padding:0 1px;
+  }
+  .tab .ico{width:14px;height:14px;color:#7C6E93}
+  .tab:hover{color:var(--text-2)}
+  .tab.active{color:#F7F2FF}
+  .tab.active .ico{color:var(--accent)}
+  .tab.active::after{
+    content:"";position:absolute;left:-2px;right:-2px;bottom:-1px;height:2px;background:var(--accent);border-radius:2px 2px 0 0;
+    box-shadow:0 0 12px rgba(201,178,255,.28);
+  }
+  .tab-count{
+    min-width:17px;height:17px;padding:0 5px;border-radius:999px;display:grid;place-items:center;
+    background:#2B2240;color:#C6B4E4;font-family:var(--mono);font-size:9px;
+  }
+  .tab.active .tab-count{background:rgba(201,178,255,.14);color:var(--accent)}
+
+  .toolbar{display:flex;align-items:center;gap:8px;height:46px;padding:10px 0 8px}
+  .search-field{
+    display:flex;align-items:center;gap:8px;width:362px;height:36px;padding:0 9px 0 11px;
+    background:#191424;border:1px solid #362D49;border-radius:7px;color:#7F7296;
+  }
+  .search-field:focus-within{border-color:var(--accent);box-shadow:0 0 0 2px rgba(201,178,255,.14)}
+  .search-field input{flex:1;min-width:0;background:transparent;border:0;outline:0;color:var(--text);font-size:12.5px}
+  .search-field input::placeholder{color:#8F82A3;opacity:1}
+  .search-scope{
+    flex:none;padding-left:9px;border-left:1px solid #312840;color:#9184A9;font-size:9.5px;letter-spacing:.03em;
+  }
+  .toolbar .spacer{flex:1}
+  .btn{
+    height:34px;padding:0 12px;border:1px solid #3D3251;border-radius:7px;background:#211B30;
+    color:var(--text-2);display:inline-flex;align-items:center;justify-content:center;gap:6px;
+    font-size:11.5px;white-space:nowrap;transition:background .16s,border-color .16s,color .16s;
+  }
+  .btn:hover{background:#2A2140;border-color:#594A73;color:#F7F2FF}
+  .btn .ico{width:14px;height:14px;color:#9B8DB2}
+  .btn.primary{background:var(--accent);border-color:var(--accent);color:#1A1326;font-weight:600}
+  .btn.primary .ico{color:#1A1326}
+  .btn.primary:hover{background:#DAC9FF;border-color:#DAC9FF}
+  .btn.ghost{background:transparent;border-color:#3A304D;color:#B8AACF}
+  .btn.ghost:hover{background:#211B30}
+  .btn.accent{background:rgba(201,178,255,.08);border-color:rgba(201,178,255,.4);color:var(--accent)}
+  .btn.danger{background:rgba(255,159,177,.07);border-color:rgba(255,159,177,.28);color:#FFB3C0}
+  .btn.danger .ico{color:#FF9FB1}
+  .btn.small{height:30px;padding:0 10px;font-size:10.5px}
+  .btn[disabled]{opacity:.38;pointer-events:none}
+
+  .table-head{
+    flex:0 0 26px;height:26px;display:grid;grid-template-columns:38px 1fr 92px 96px;align-items:center;
+    padding:0 10px;color:#9184A9;font-size:9.5px;letter-spacing:.12em;border-bottom:1px solid #292236;
+  }
+  .table-head .col-cache{text-align:left}
+  .table-head .col-act{text-align:right}
+  .track-list{flex:1;min-height:0;overflow:hidden;border-bottom:1px solid #211B30}
+  .track-row{
+    position:relative;height:var(--row);display:grid;grid-template-columns:38px 1fr 92px 96px;align-items:center;
+    padding:0 10px;border-bottom:1px solid #221C30;background:transparent;
+  }
+  .track-row:hover,.track-row.is-hover{background:#1B1629}
+  .track-row.is-current{
+    background:linear-gradient(90deg,rgba(201,178,255,.09),rgba(201,178,255,.014) 44%,transparent 66%);
+  }
+  .track-row.is-current::before{
+    content:"";position:absolute;left:0;top:8px;bottom:8px;width:2px;border-radius:0 2px 2px 0;background:var(--accent);
+  }
+  .track-row.is-selected{background:#251C39}
+  .track-row.is-selected::after{
+    content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent);
+  }
+  .col-num{font-family:var(--mono);font-size:10px;color:#8B7EA0;display:flex;align-items:center;gap:6px}
+  .track-row.is-current .col-num{color:var(--accent)}
+  .eq{display:flex;align-items:flex-end;gap:1.5px;height:13px;width:11px}
+  .eq i{display:block;width:2px;border-radius:1px;background:var(--accent);opacity:.95}
+  .eq i:nth-child(1){height:6px}.eq i:nth-child(2){height:11px}.eq i:nth-child(3){height:8px}.eq i:nth-child(4){height:13px}
+  .track-main{min-width:0;display:flex;flex-direction:column;justify-content:center;gap:1px}
+  .track-title{font-size:13.5px;line-height:1.35;color:#F1ECFA;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .track-row.is-current .track-title{color:#FFFDFF;font-weight:600}
+  .track-sub{font-family:var(--mono);font-size:9.5px;line-height:1.3;color:#8C7FA4;letter-spacing:.015em;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .track-row.is-current .track-sub{color:#B9A5DC}
+  .cache-pill{
+    display:inline-flex;align-items:center;gap:5px;height:21px;padding:0 8px;border-radius:999px;border:1px solid #413752;
+    color:#A99BBD;font-size:9.5px;white-space:nowrap;justify-self:start;letter-spacing:.02em;
+  }
+  .cache-pill .dot{width:3px;height:3px}
+  .cache-pill.cached{border-color:#315044;color:#9ED8C4;background:rgba(143,217,190,.035)}
+  .cache-pill.cached .dot{background:var(--ok)}
+  .cache-pill.downloading{border-color:rgba(201,178,255,.34);color:#CDB9F4;background:rgba(201,178,255,.05)}
+  .cache-pill.downloading .dot{background:var(--accent);box-shadow:0 0 0 2px rgba(201,178,255,.1)}
+  .cache-pill.waiting{border-color:#3A304D;color:#9B8DB0;background:transparent}
+  .cache-pill.waiting .dot{background:#76698A}
+  .row-actions{display:flex;justify-content:flex-end;align-items:center;gap:1px;opacity:0;transform:translateX(3px);transition:opacity .16s,transform .16s}
+  .track-row:hover .row-actions,.track-row.is-hover .row-actions{opacity:1;transform:none}
+  .row-actions .icon-btn{width:26px;height:26px;color:#A798BC}
+  .row-actions .icon-btn:hover{background:#2B2240;color:var(--text)}
+  .row-actions .icon-btn.danger:hover{color:var(--danger);background:rgba(255,159,177,.08)}
+
+  .pagination{
+    flex:0 0 38px;height:38px;display:flex;align-items:center;justify-content:space-between;gap:12px;
+    border-top:1px solid #2A2238;
+  }
+  .page-info{font-size:10.5px;color:#9184A9}
+  .page-info b{font-family:var(--mono);font-weight:400;color:#B5A7CB}
+  .pager{display:flex;align-items:center;gap:6px}
+  .page-btn{
+    height:28px;padding:0 9px;border-radius:5px;border:1px solid transparent;color:#B4A6C8;font-size:10.5px;
+    display:inline-flex;align-items:center;gap:3px;
+  }
+  .page-btn:hover{background:#211B30;border-color:#3A304D;color:var(--text)}
+  .page-btn[disabled]{color:#5F5372;opacity:.6;pointer-events:none}
+  .page-btn .ico{width:12px;height:12px}
+  .page-now{min-width:52px;text-align:center;font-family:var(--mono);font-size:10.5px;color:#D2C2EA}
+
+  /* ---------- Player bar ---------- */
+  .player-bar{
+    position:relative;flex:0 0 100px;height:100px;display:grid;grid-template-columns:326px 1fr 220px;align-items:center;
+    gap:18px;padding:0 24px;border-top:1px solid #332A47;
+    background:linear-gradient(180deg,#1B1627 0%,#15111F 100%);
+  }
+  .player-bar::before{
+    content:"";position:absolute;left:0;right:0;top:-1px;height:1px;
+    background:linear-gradient(90deg,rgba(201,178,255,0),rgba(201,178,255,.34) 22%,rgba(201,178,255,.07) 74%,rgba(201,178,255,0));
+  }
+  .now-playing{display:flex;align-items:center;gap:12px;min-width:0}
+  .cover{
+    position:relative;width:52px;height:52px;flex:none;
+    clip-path:polygon(0 0,100% 0,100% 70%,82% 100%,0 100%);
+    background:
+      radial-gradient(circle at 72% 22%,rgba(245,237,255,.95) 0 .8px,transparent 1.7px),
+      radial-gradient(circle at 33% 64%,rgba(255,255,255,.7) 0 .7px,transparent 1.5px),
+      radial-gradient(ellipse at 72% 20%,#5A427F 0%,rgba(90,66,127,0) 56%),
+      linear-gradient(145deg,#3A2C56 0%,#21192F 55%,#12101A 100%);
+    border:1px solid #4B3D66;
+  }
+  .cover::before{
+    content:"";position:absolute;inset:0;
+    background:linear-gradient(135deg,transparent 48%,rgba(201,178,255,.34) 49%,rgba(201,178,255,.06) 50%,transparent 51%);
+  }
+  .cover::after{
+    content:"";position:absolute;left:31px;top:12px;width:6px;height:6px;
+    background:var(--accent);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%);
+    filter:drop-shadow(0 0 6px rgba(201,178,255,.8));
+  }
+  .now-copy{min-width:0}
+  .now-kicker{display:flex;align-items:center;gap:6px;font-size:8.5px;letter-spacing:.16em;color:var(--accent);text-transform:uppercase;margin-bottom:2px}
+  .now-kicker .eq{height:9px;width:9px;transform:scale(.75);transform-origin:left center}
+  .now-title{font-size:15.5px;font-weight:600;line-height:1.35;color:#FFFDFF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .now-sub{font-size:10.5px;color:#A193B5;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .transport{max-width:560px;width:100%;justify-self:center;display:flex;flex-direction:column;gap:2px}
+  .transport-row{display:flex;align-items:center;justify-content:center;gap:7px;height:40px}
+  .tbtn{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;color:#B7A8CC}
+  .tbtn:hover{background:#2B2240;color:var(--text)}
+  .tbtn .ico{width:17px;height:17px}
+  .play-btn{
+    width:37px;height:37px;border-radius:50%;display:grid;place-items:center;background:var(--accent);color:#1A1326;
+    box-shadow:0 0 0 5px rgba(201,178,255,.07),0 5px 18px rgba(0,0,0,.3);margin:0 3px;
+  }
+  .play-btn:hover{background:#DDCDFF}
+  .play-btn .ico{width:15px;height:15px}
+  .t-divider{width:1px;height:17px;background:#342A46;margin:0 5px}
+  .mode-btn{
+    height:26px;padding:0 7px;border-radius:5px;display:inline-flex;align-items:center;gap:5px;color:#BAACCE;font-size:10px;
+  }
+  .mode-btn:hover{background:#2A2140;color:var(--text)}
+  .mode-btn .ico{width:13px;height:13px;color:var(--accent)}
+  .progress-row{display:flex;align-items:center;gap:8px;padding:0 3px}
+  .time{width:34px;font-family:var(--mono);font-size:10px;color:#A99BBD;text-align:center;font-variant-numeric:tabular-nums}
+  .seek{position:relative;flex:1;height:4px;border-radius:3px;background:#392E4C;cursor:pointer}
+  .seek::before{content:"";position:absolute;inset:-7px 0;background:transparent}
+  .seek-fill{position:absolute;left:0;top:0;bottom:0;width:40%;border-radius:3px;background:linear-gradient(90deg,#B295FF,#D8C6FF)}
+  .seek-thumb{
+    position:absolute;left:40%;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;
+    background:#F4ECFF;border:1px solid #B295FF;box-shadow:0 0 0 3px rgba(201,178,255,.12);
+  }
+  .volume{display:flex;align-items:center;justify-content:flex-end;gap:7px;color:#9789AC}
+  .vol-label{font-size:9px;letter-spacing:.09em;color:#9184A9;margin-right:1px}
+  .volume .icon-btn{width:26px;height:26px;color:#A89ABD}
+  .vol-slider{position:relative;width:78px;height:4px;border-radius:3px;background:#392E4C}
+  .vol-fill{position:absolute;left:0;top:0;bottom:0;width:72%;border-radius:3px;background:#B9A2EC}
+  .vol-thumb{position:absolute;left:72%;top:50%;width:8px;height:8px;margin:-4px 0 0 -4px;border-radius:50%;background:#F4ECFF;border:1px solid #B295FF}
+  .vol-value{width:28px;text-align:right;font-family:var(--mono);font-size:10px;color:#C2B3D7;font-variant-numeric:tabular-nums}
+
+  /* ---------- Batch mode ---------- */
+  .toolbar .exit-batch{color:var(--accent);border-color:rgba(201,178,255,.28);background:rgba(201,178,255,.06)}
+  .selection-bar{
+    flex:0 0 42px;height:42px;display:flex;align-items:center;gap:10px;padding:0 10px;margin:0 0 8px;
+    border:1px solid #493B64;border-radius:7px;background:linear-gradient(90deg,#29203E,#231C35);
+    box-shadow:inset 0 1px rgba(255,255,255,.035);
+  }
+  .bulk-check{display:flex;align-items:center;gap:8px;color:#E1D7F0;font-size:11px;white-space:nowrap}
+  .checkbox{
+    width:17px;height:17px;border-radius:4px;border:1px solid #5A4A75;background:#17121F;display:grid;place-items:center;flex:none;
+    color:#1A1326;
+  }
+  .checkbox .ico{width:11px;height:11px;stroke-width:2.4}
+  .checkbox.checked,.checkbox.mixed{background:var(--accent);border-color:var(--accent)}
+  .checkbox.mixed::after{content:"";width:8px;height:2px;border-radius:1px;background:#1A1326}
+  .scope-chip{
+    display:inline-flex;align-items:center;gap:5px;height:23px;padding:0 8px;border-radius:5px;
+    border:1px solid rgba(201,178,255,.38);background:rgba(201,178,255,.09);color:#E1D3FA;font-size:9.5px;white-space:nowrap;
+  }
+  .scope-chip .ico{width:11px;height:11px;color:var(--accent)}
+  .sel-count{font-size:10px;color:#C7B8DC;white-space:nowrap}
+  .sel-count b{font-family:var(--mono);font-size:11.5px;font-weight:500;color:var(--accent)}
+  .sel-meter{width:64px;height:3px;border-radius:2px;background:#3B3050;overflow:hidden}
+  .sel-meter i{display:block;height:100%;width:12%;background:var(--accent);border-radius:2px}
+  .selection-bar .spacer{flex:1}
+  .selection-bar .btn{background:transparent}
+  .selection-bar .btn:hover{background:#33284A}
+  .batch .table-head{grid-template-columns:32px 32px 1fr 92px;padding-left:10px}
+  .batch .track-row{grid-template-columns:32px 32px 1fr 92px;padding-left:10px}
+  .batch .track-row .checkbox{margin-left:1px}
+  .batch .track-row.is-selected{background:linear-gradient(90deg,#2B2142,#251C39 70%)}
+  .batch .track-row.is-selected:hover{background:#302548}
+  .batch .track-title{color:#F3EDFC}
+  .batch .track-row.is-current .track-title{color:#FFFDFF}
+  .batch .col-num{font-size:9px}
+
+  /* ---------- Cache settings board ---------- */
+  .cache-board{
+    width:1200px;height:1060px;padding:22px 24px;background:
+      radial-gradient(700px 300px at 18% 0%,rgba(201,178,255,.045),transparent 70%),
+      #0D0B13;
+    border:1px solid #2E2640;border-radius:var(--radius-lg);box-shadow:0 30px 80px rgba(0,0,0,.38);
+  }
+  .cache-grid{display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:18px 22px;height:100%}
+  .state-wrap{min-height:0;display:flex;flex-direction:column}
+  .state-label{height:30px;display:flex;align-items:center;gap:8px;color:#A99ABF;font-size:10px;letter-spacing:.02em}
+  .state-label .idx{
+    width:19px;height:19px;border-radius:5px;display:grid;place-items:center;background:#211B30;border:1px solid #3D3251;
+    font-family:var(--mono);font-size:8.5px;color:var(--accent);
+  }
+  .state-label .tag{margin-left:auto;color:#7F7294;font-size:9px}
+  .dialog{
+    flex:1;min-height:0;display:flex;flex-direction:column;border-radius:12px;border:1px solid #403453;
+    background:linear-gradient(180deg,#241D34 0%,#1D1729 100%);
+    box-shadow:0 22px 55px rgba(0,0,0,.42),inset 0 1px rgba(255,255,255,.035);
+    overflow:hidden;
+  }
+  .dlg-head{flex:0 0 67px;display:flex;align-items:center;justify-content:space-between;padding:0 20px;border-bottom:1px solid #302744}
+  .dlg-head .eyebrow{margin:0 0 4px;font-size:8px}
+  .dlg-head h3{margin:0;font-size:20px;line-height:1.1;font-weight:600;letter-spacing:.01em}
+  .dlg-body{flex:1;min-height:0;padding:14px 20px 12px;display:flex;flex-direction:column;gap:11px;overflow:hidden}
+  .seg{display:flex;align-items:center;gap:2px;height:31px;padding:2px;border:1px solid #362C49;border-radius:6px;background:#17121F;margin:0 20px}
+  .seg button{height:25px;padding:0 12px;border-radius:4px;color:#8D80A3;font-size:9.5px}
+  .seg button.active{background:#2D2342;color:var(--accent);box-shadow:inset 0 0 0 1px rgba(201,178,255,.08)}
+  .sect-head{display:flex;align-items:flex-start;justify-content:space-between;gap:14px}
+  .sect-head h4{margin:0;font-size:14px;font-weight:600;color:#F3EDFC}
+  .sect-head p{margin:3px 0 0;font-size:10px;line-height:1.55;color:#9B8DB0}
+  .badge{
+    display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 7px;border-radius:999px;border:1px solid #3B3150;
+    background:#1A1526;color:#B1A3C7;font-size:9px;white-space:nowrap;
+  }
+  .badge.ok{border-color:#315044;color:#9ED8C4;background:rgba(143,217,190,.04)}
+  .badge.warn{border-color:rgba(240,199,131,.34);color:var(--warn);background:rgba(240,199,131,.06)}
+  .badge.danger{border-color:rgba(255,159,177,.32);color:var(--danger);background:rgba(255,159,177,.06)}
+  .path-card{border:1px solid #3A2F4D;border-radius:7px;background:#17121F;padding:10px 12px}
+  .path-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:5px}
+  .path-label{font-size:8.5px;letter-spacing:.13em;color:#9688AB;text-transform:uppercase}
+  .path-tag{font-size:8.5px;color:#B9AACF;border:1px solid #403453;border-radius:4px;padding:1px 5px}
+  .path-value{display:flex;align-items:center;gap:7px;min-width:0;color:#E0D6F0;font-family:var(--mono);font-size:10px;line-height:1.5}
+  .path-value .ico{width:13px;height:13px;color:#A08FB8;flex:none}
+  .path-value span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .path-note{margin-top:4px;color:#9184A9;font-size:9px;line-height:1.5}
+  .settings-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+  .settings-actions .btn{height:30px;font-size:10px;padding:0 10px}
+  .info-line{
+    display:flex;gap:7px;align-items:flex-start;padding:8px 9px;border-radius:5px;background:#1A1526;border:1px solid #302744;
+    color:#9B8DB0;font-size:9px;line-height:1.5;
+  }
+  .info-line .ico{width:12px;height:12px;color:#A08FB8;margin-top:1px}
+  .info-line.warn{background:rgba(240,199,131,.055);border-color:rgba(240,199,131,.24);color:#D8BF93}
+  .info-line.warn .ico{color:var(--warn)}
+  .info-line.danger{background:rgba(255,159,177,.055);border-color:rgba(255,159,177,.24);color:#E7B4BE}
+  .info-line.danger .ico{color:var(--danger)}
+  .policy-row{display:flex;gap:6px;flex-wrap:wrap}
+  .policy-row span{display:inline-flex;align-items:center;gap:4px;height:22px;padding:0 7px;border:1px solid #352B47;border-radius:4px;background:#1A1526;color:#A295B7;font-size:8.5px}
+  .policy-row .ico{width:10px;height:10px;color:#8FD9BE}
+  .flow-note{display:flex;align-items:center;gap:6px;color:#9184A9;font-size:8.5px;padding:1px 0;flex-wrap:wrap}
+  .flow-note .step{display:inline-flex;align-items:center;gap:4px;height:20px;padding:0 6px;border-radius:4px;background:#1A1526;border:1px solid #322946;color:#AFA1C4}
+  .flow-note .step.done{color:#9ED8C4;border-color:#315044}
+  .flow-note .step.now{border-color:rgba(201,178,255,.35);color:var(--accent);background:rgba(201,178,255,.06)}
+  .flow-note .ico{width:10px;height:10px;color:#6F6185;flex:none}
+  .dlg-foot{flex:0 0 51px;display:flex;align-items:center;justify-content:flex-end;gap:6px;padding:0 18px;border-top:1px solid #302744;background:rgba(15,12,22,.22)}
+  .dlg-foot .foot-note{margin-right:auto;color:#9184A9;font-size:9px}
+  .dlg-foot .btn{height:30px;font-size:10px;padding:0 11px}
+  .route{display:flex;flex-direction:column;gap:2px}
+  .route-row{display:flex;align-items:center;gap:7px;min-width:0;height:22px;color:#C6B8DA;font-family:var(--mono);font-size:9px}
+  .route-row .tag{font-family:var(--ui);font-size:8.5px;color:#9B8DB0;width:32px;flex:none}
+  .route-row .ico{width:12px;height:12px;color:#9B8CB1;flex:none}
+  .route-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .route-arrow{height:12px;padding-left:39px;color:#76688B}
+  .route-arrow .ico{width:12px;height:12px}
+  .route-row.target{color:#DCCDF6}
+  .route-row.target .ico{color:var(--accent)}
+  .progress-block{display:flex;flex-direction:column;gap:7px}
+  .progress-meta{display:flex;align-items:flex-end;justify-content:space-between}
+  .progress-meta strong{font-family:var(--mono);font-size:19px;font-weight:400;color:var(--accent);line-height:1}
+  .progress-meta span{color:#9B8DB0;font-size:9px}
+  .progress-track{height:5px;border-radius:3px;background:#372C4A;overflow:hidden}
+  .progress-track i{display:block;height:100%;width:42%;border-radius:3px;background:linear-gradient(90deg,#A98CF0,#D8C5FF);box-shadow:0 0 12px rgba(201,178,255,.25)}
+  .migrate-icon{
+    width:38px;height:38px;border-radius:10px;border:1px solid #493B64;background:#1B1528;display:grid;place-items:center;color:var(--accent);
+  }
+  .migrate-head{display:flex;gap:12px;align-items:center}
+  .migrate-head h3{margin:0;font-size:18px;line-height:1.15;font-weight:600}
+  .migrate-head p{margin:3px 0 0;color:#9B8DB0;font-size:9.5px;line-height:1.5}
+  .error-box{display:flex;gap:9px;padding:9px 10px;border:1px solid rgba(255,159,177,.26);border-radius:7px;background:rgba(255,159,177,.055)}
+  .error-box .ico{width:16px;height:16px;color:var(--danger);margin-top:1px;flex:none}
+  .error-box b{display:block;color:#FFD4DB;font-size:10.5px;font-weight:600;margin-bottom:2px}
+  .error-box span{display:block;color:#DDAEB8;font-size:9px;line-height:1.5}
+  .link-btn{color:var(--accent);font-size:9.5px;text-decoration:underline;text-underline-offset:2px}
+
+  /* ---------- Floating board ---------- */
+  .float-board{
+    width:1200px;height:780px;padding:24px;background:#0C0A12;border:1px solid #2E2640;border-radius:var(--radius-lg);
+    box-shadow:0 30px 80px rgba(0,0,0,.38);display:grid;grid-template-columns:1fr 400px;grid-template-rows:500px 210px;gap:20px;
+  }
+  .float-stage{
+    position:relative;overflow:hidden;border-radius:12px;border:1px solid #302744;
+    background:
+      radial-gradient(600px 300px at 76% 22%,rgba(201,178,255,.09),transparent 66%),
+      radial-gradient(500px 300px at 12% 88%,rgba(74,53,112,.25),transparent 70%),
+      linear-gradient(145deg,#171220 0%,#0E0B15 55%,#131020 100%);
+  }
+  .wallpaper-facet{
+    position:absolute;right:-80px;top:-120px;width:600px;height:600px;border-radius:45% 55% 60% 40%;
+    background:linear-gradient(135deg,rgba(201,178,255,.12),rgba(201,178,255,0) 62%);
+    transform:rotate(22deg);border:1px solid rgba(201,178,255,.08);
+  }
+  .wallpaper-line{position:absolute;left:-40px;bottom:80px;width:760px;height:1px;background:linear-gradient(90deg,transparent,rgba(201,178,255,.15),transparent);transform:rotate(-15deg)}
+  .ghost-window{
+    position:absolute;left:38px;top:40px;width:550px;height:352px;border-radius:9px;border:1px solid rgba(88,72,116,.42);
+    background:rgba(19,17,28,.56);backdrop-filter:blur(2px);overflow:hidden;box-shadow:0 20px 50px rgba(0,0,0,.2);
+  }
+  .ghost-bar{height:32px;border-bottom:1px solid rgba(78,63,102,.38);display:flex;align-items:center;gap:5px;padding:0 11px}
+  .ghost-bar i{width:5px;height:5px;border-radius:50%;background:#4A3C61}
+  .ghost-bar span{margin-left:7px;font-size:8px;letter-spacing:.16em;color:#635477}
+  .ghost-body{display:flex;height:calc(100% - 32px)}
+  .ghost-side{width:132px;border-right:1px solid rgba(78,63,102,.28);padding:12px 10px}
+  .ghost-side i{display:block;height:7px;border-radius:2px;background:#2A2239;margin-bottom:9px}
+  .ghost-side i.active{background:#3D3056;width:82%}
+  .ghost-content{flex:1;padding:14px 16px}
+  .ghost-title{width:120px;height:10px;border-radius:2px;background:#382D4D;margin-bottom:14px}
+  .ghost-row{height:25px;border-bottom:1px solid rgba(78,63,102,.22);display:flex;align-items:center;gap:8px}
+  .ghost-row i{width:6px;height:6px;border-radius:50%;background:#362B49}
+  .ghost-row span{display:block;height:5px;border-radius:2px;background:#2C243D}
+  .ghost-row span.a{width:42%}.ghost-row span.b{width:28%}.ghost-row span.c{width:50%}
+  .ghost-label{
+    position:absolute;left:38px;top:404px;display:flex;align-items:center;gap:6px;color:#6C5E81;font-size:8px;letter-spacing:.08em;
+  }
+  .ghost-label i{width:16px;height:1px;background:#4A3C61}
+
+  .float-window{
+    position:absolute;right:34px;bottom:34px;width:380px;height:152px;border-radius:12px;overflow:hidden;
+    border:1px solid #4A3C64;background:linear-gradient(160deg,#1D172B 0%,#171220 68%,#1A1428 100%);
+    box-shadow:0 24px 60px rgba(0,0,0,.52),inset 0 1px rgba(255,255,255,.045);
+  }
+  .float-window::before{
+    content:"";position:absolute;left:0;right:0;top:0;height:1px;
+    background:linear-gradient(90deg,transparent,rgba(201,178,255,.45),transparent);
+  }
+  .fw-sky{position:absolute;right:0;top:0;width:170px;height:54px;opacity:.78;pointer-events:none}
+  .fw-top{position:relative;z-index:2;height:48px;display:flex;align-items:center;gap:9px;padding:0 10px 0 12px}
+  .drag-grip{width:13px;height:23px;display:flex;align-items:center;justify-content:center;gap:2px;flex:none;color:#8C7EA3;cursor:grab}
+  .drag-grip i{width:2px;height:13px;border-radius:1px;background:currentColor;opacity:.8}
+  .fw-cover{width:31px;height:31px;flex:none;clip-path:polygon(0 0,100% 0,100% 72%,82% 100%,0 100%);background:linear-gradient(145deg,#453467,#21192F 65%,#14101C);position:relative}
+  .fw-cover::after{content:"";position:absolute;left:17px;top:7px;width:5px;height:5px;background:var(--accent);clip-path:polygon(50% 0,62% 38%,100% 50%,62% 62%,50% 100%,38% 62%,0 50%,38% 38%)}
+  .fw-meta{min-width:0;flex:1}
+  .fw-kicker{font-size:7.5px;letter-spacing:.14em;color:#B09BCB;text-transform:uppercase}
+  .fw-title{font-size:13.5px;color:#FBF6FF;font-weight:600;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .fw-sub{font-size:9.5px;color:#9B8CAF;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:1px}
+  .fw-actions{display:flex;align-items:center;gap:2px;flex:none}
+  .mini-btn{height:24px;padding:0 6px;border-radius:4px;display:inline-flex;align-items:center;gap:3px;color:#B5A4C9;font-size:8.5px;border:1px solid transparent}
+  .mini-btn:hover{background:#2A2140;border-color:#3C3151;color:var(--text)}
+  .mini-btn .ico{width:12px;height:12px}
+  .mini-btn.exit:hover{color:#FFB8C5;background:rgba(255,159,177,.06);border-color:rgba(255,159,177,.22)}
+  .fw-progress{position:relative;z-index:2;display:flex;align-items:center;gap:7px;padding:0 14px;height:16px}
+  .fw-time{font-family:var(--mono);font-size:8.5px;color:#A093B5;width:27px;text-align:center}
+  .fw-track{flex:1;height:3px;border-radius:2px;background:#392E4C}
+  .fw-fill{width:40%;height:100%;border-radius:2px;background:#B79CEF}
+  .fw-controls{position:relative;z-index:2;height:56px;display:flex;align-items:center;justify-content:center;gap:19px}
+  .fw-control{width:29px;height:29px;border-radius:50%;display:grid;place-items:center;color:#B3A3C8}
+  .fw-control:hover{background:#2A2140;color:var(--text)}
+  .fw-control .ico{width:15px;height:15px}
+  .fw-play{width:35px;height:35px;border-radius:50%;background:var(--accent);color:#1A1326;display:grid;place-items:center;box-shadow:0 0 0 4px rgba(201,178,255,.07)}
+  .fw-play .ico{width:14px;height:14px}
+  .float-caption{
+    position:absolute;left:40px;bottom:26px;display:flex;gap:14px;align-items:center;color:#6F6184;font-size:8px;letter-spacing:.02em;
+  }
+  .float-caption span{display:flex;align-items:center;gap:5px}
+  .float-caption i{width:3px;height:3px;border-radius:50%;background:#5C4F70}
+
+  .edge-panel{background:#15111F;border:1px solid #302744;border-radius:12px;padding:16px;display:flex;flex-direction:column}
+  .panel-kicker{font-size:8px;letter-spacing:.2em;color:#7C6E91;text-transform:uppercase;margin-bottom:3px}
+  .panel-title{font-size:14px;font-weight:600;color:#F2ECFA;margin-bottom:12px}
+  .edge-grid{flex:1;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:9px;min-height:0}
+  .edge-cell{
+    position:relative;border-radius:7px;border:1px solid #2C243C;background:#0D0B13;overflow:hidden;display:flex;align-items:center;justify-content:center;
+  }
+  .edge-cell .cell-label{position:absolute;left:8px;bottom:7px;font-size:8px;color:#847596;letter-spacing:.06em;z-index:2}
+  .edge-cell .cell-zoom{position:absolute;right:8px;bottom:7px;font-family:var(--mono);font-size:7px;color:#756786;z-index:2}
+  .edge-cell .handle{position:absolute}
+  .edge-line{position:absolute;background:#3A2F4E}
+  .edge-cell.left .edge-line{left:0;top:0;bottom:0;width:1px}
+  .edge-cell.right .edge-line{right:0;top:0;bottom:0;width:1px}
+  .edge-cell.top .edge-line{top:0;left:0;right:0;height:1px}
+  .edge-cell.bottom .edge-line{bottom:0;left:0;right:0;height:1px}
+  .edge-cell.left .handle{left:0;top:50%;transform:translateY(-50%);border-radius:0 8px 8px 0;border-left:0}
+  .edge-cell.right .handle{right:0;top:50%;transform:translateY(-50%);border-radius:8px 0 0 8px;border-right:0}
+  .edge-cell.top .handle{top:0;left:50%;transform:translateX(-50%);border-radius:0 0 8px 8px;border-top:0}
+  .edge-cell.bottom .handle{bottom:0;left:50%;transform:translateX(-50%);border-radius:8px 8px 0 0;border-bottom:0}
+  .edge-cell.right .handle::before{left:auto;right:0}
+  .edge-cell.top .handle::before{bottom:auto;top:0}
+
+  .handle{
+    position:relative;width:18px;height:56px;border:1px solid #4A3B63;background:linear-gradient(180deg,#2A2140,#1C1629);
+    display:grid;place-items:center;color:var(--accent);
+  }
+  .handle.horizontal{width:56px;height:18px}
+  .handle.zoom-v{width:36px;height:112px}
+  .handle.zoom-h{width:112px;height:36px}
+  .handle::before{content:"";position:absolute;background:rgba(201,178,255,.85);box-shadow:0 0 6px rgba(201,178,255,.35)}
+  .handle.vertical::before{left:0;top:0;bottom:0;width:2px}
+  .handle.horizontal::before{left:0;right:0;bottom:0;height:2px}
+  .handle .grip{width:4px;height:24px;border-radius:2px;background:var(--accent);box-shadow:0 0 8px rgba(201,178,255,.35)}
+  .handle.horizontal .grip{width:24px;height:4px}
+  .handle.zoom-v .grip{width:7px;height:46px}
+  .handle.zoom-h .grip{width:46px;height:7px}
+  .handle.focused{
+    border-color:var(--accent);outline:2px solid var(--accent);outline-offset:2px;
+    box-shadow:0 0 0 5px rgba(201,178,255,.16),0 0 22px rgba(201,178,255,.25);
+  }
+
+  .focus-strip{grid-column:1 / -1;border:1px solid #302744;border-radius:12px;background:#15111F;display:flex;align-items:stretch;overflow:hidden}
+  .focus-copy{width:362px;padding:20px 22px;border-right:1px solid #2C243C;display:flex;flex-direction:column;justify-content:center}
+  .focus-copy h4{margin:0 0 6px;font-size:13px;color:#F2ECFA;font-weight:600}
+  .focus-copy p{margin:0;color:#897C9F;font-size:9px;line-height:1.65}
+  .focus-copy .keys{display:flex;gap:5px;margin-top:12px}
+  .key{height:21px;min-width:21px;padding:0 6px;display:inline-flex;align-items:center;justify-content:center;border:1px solid #443756;border-bottom-width:2px;border-radius:4px;background:#1C1629;color:#B4A5CA;font-family:var(--mono);font-size:8px}
+  .focus-specimens{flex:1;display:flex;align-items:center;justify-content:space-around;padding:0 26px;gap:24px}
+  .specimen{display:flex;flex-direction:column;align-items:center;gap:9px}
+  .specimen .label{font-size:8.5px;color:#837495;letter-spacing:.04em}
+  .specimen .handle.focused{transform:scale(1.7);margin:18px 22px}
+  .tooltip{
+    position:relative;height:24px;padding:0 8px;border-radius:4px;background:#F0E8FF;color:#221A33;font-size:8px;
+    display:inline-flex;align-items:center;white-space:nowrap;box-shadow:0 6px 18px rgba(0,0,0,.35);
+  }
+  .tooltip::after{content:"";position:absolute;left:50%;bottom:-4px;width:8px;height:8px;background:#F0E8FF;transform:translateX(-50%) rotate(45deg)}
+  .focus-play{width:42px;height:42px;border-radius:50%;background:var(--accent);color:#1A1326;display:grid;place-items:center;outline:2px solid var(--accent);outline-offset:2px;box-shadow:0 0 0 5px rgba(201,178,255,.16)}
+  .focus-play .ico{width:16px;height:16px}
+  .specimen .mini-return{height:31px;padding:0 11px;border:1px solid var(--accent);border-radius:6px;background:#2A2140;color:#F2E9FF;font-size:10px;display:inline-flex;align-items:center;gap:6px;box-shadow:0 0 0 2px rgba(201,178,255,.14)}
+  .specimen .mini-return .ico{width:13px;height:13px;color:var(--accent)}
+
+  /* ---------- States board ---------- */
+  .states-board{
+    width:1200px;height:920px;padding:22px;background:#0C0A12;border:1px solid #2E2640;border-radius:var(--radius-lg);
+    box-shadow:0 30px 80px rgba(0,0,0,.38);display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:18px 20px;
+  }
+  .state-card{border:1px solid #302744;border-radius:11px;background:#13111C;overflow:hidden;display:flex;flex-direction:column;min-height:0}
+  .state-card-head{flex:0 0 42px;height:42px;display:flex;align-items:center;gap:9px;padding:0 15px;border-bottom:1px solid #2A2238;background:#15111F}
+  .state-card-head .num{font-family:var(--mono);font-size:8.5px;color:var(--accent)}
+  .state-card-head h3{margin:0;font-size:11.5px;font-weight:600;color:#EFE9F9}
+  .state-card-head .tag{margin-left:auto;font-size:8px;color:#7B6E91;border:1px solid #332A46;border-radius:4px;padding:2px 5px}
+  .state-content{position:relative;flex:1;min-height:0;overflow:hidden;background:#13111C}
+  .mini-page-head{height:52px;display:flex;align-items:center;justify-content:space-between;padding:0 18px}
+  .mini-crumb{font-size:8px;color:#776A8B;margin-bottom:3px}
+  .mini-title{font-size:16px;font-weight:600;color:#F8F4FF;line-height:1.2}
+  .mini-title span{font-family:var(--mono);font-size:9px;color:#8B7EA0;font-weight:400;margin-left:7px}
+  .mini-tabs{height:34px;display:flex;align-items:stretch;gap:18px;padding:0 18px;border-bottom:1px solid #2A2238}
+  .mini-tab{position:relative;display:flex;align-items:center;gap:5px;color:#8C7FA1;font-size:9px}
+  .mini-tab.active{color:#F5EFFF}
+  .mini-tab.active::after{content:"";position:absolute;left:-1px;right:-1px;bottom:-1px;height:2px;background:var(--accent)}
+  .mini-tab .ico{width:11px;height:11px}
+  .mini-toolbar{height:43px;display:flex;align-items:center;gap:7px;padding:0 18px;border-bottom:1px solid #241E31}
+  .mini-search{flex:1;height:28px;display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid #352C48;border-radius:5px;background:#191424;color:#7A6D8F;font-size:8.5px}
+  .mini-search .ico{width:11px;height:11px}
+  .mini-search .q{color:#E8DFF6}
+  .mini-search .clear{margin-left:auto;color:#8C7FA1;font-size:9px}
+  .mini-btn2{height:26px;padding:0 8px;border-radius:5px;border:1px solid #3B3150;background:#211B30;color:#B7A8CC;font-size:8px;display:inline-flex;align-items:center;gap:4px}
+  .mini-btn2 .ico{width:10px;height:10px}
+  .mini-btn2.primary{background:var(--accent);border-color:var(--accent);color:#1A1326;font-weight:600}
+  .mini-btn2.ghost{background:transparent}
+  .mini-empty{position:relative;height:calc(100% - 129px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;overflow:hidden}
+  .empty-sky{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+  .empty-sky::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at 50% 44%,rgba(201,178,255,.055),transparent 58%)}
+  .empty-glyph{position:relative;z-index:2;width:44px;height:44px;margin-bottom:11px;filter:drop-shadow(0 0 18px rgba(201,178,255,.16))}
+  .mini-empty h3{position:relative;z-index:2;margin:0;font-size:14px;font-weight:600;color:#F4EEFF}
+  .mini-empty p{position:relative;z-index:2;margin:5px 0 0;max-width:310px;font-size:9.5px;line-height:1.65;color:#9B8DB0}
+  .empty-actions{position:relative;z-index:2;display:flex;gap:6px;margin-top:12px}
+  .empty-actions .mini-btn2{height:27px;padding:0 9px;font-size:8.5px}
+  .empty-foot{position:absolute;left:0;right:0;bottom:0;height:28px;display:flex;align-items:center;justify-content:flex-end;padding:0 18px;border-top:1px solid #241E31;color:#6F6284;font-size:8px}
+  .empty-foot b{font-family:var(--mono);font-weight:400;color:#8B7EA0;margin:0 6px}
+
+  .focus-list-content{padding:0 18px 14px;display:flex;flex-direction:column;height:100%}
+  .focus-list-head{height:31px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #2A2238;font-size:8px;color:#7E7194;letter-spacing:.08em}
+  .focus-list-head .legend{display:flex;gap:12px;letter-spacing:0}
+  .legend i{display:inline-block;width:6px;height:6px;border-radius:2px;margin-right:4px;vertical-align:1px}
+  .legend .focus{background:transparent;border:1px solid var(--accent)}
+  .legend .sel{background:var(--accent)}
+  .mini-row{height:46px;display:grid;grid-template-columns:22px 1fr 74px;align-items:center;gap:7px;padding:0 7px;border-bottom:1px solid #221C30;position:relative}
+  .mini-row .num{font-family:var(--mono);font-size:8px;color:#746789}
+  .mini-row .txt{min-width:0;display:block}
+  .mini-row .t{display:block;font-size:10.5px;line-height:1.3;color:#EDE7F8;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mini-row .s{display:block;font-family:var(--mono);font-size:7.5px;line-height:1.2;color:#8C7FA4;margin-top:1px}
+  .mini-row .pill{justify-self:start;font-size:7px;color:#9ED8C4;border:1px solid #315044;border-radius:999px;padding:2px 6px;white-space:nowrap}
+  .mini-row .pill.download{color:#CDB9F4;border-color:rgba(201,178,255,.34)}
+  .mini-row.focus{background:#1D172B;box-shadow:inset 0 0 0 2px var(--accent);border-radius:3px;margin:2px 0;border-bottom-color:transparent}
+  .mini-row.focus::after{content:"键盘焦点";position:absolute;right:8px;top:-7px;height:14px;padding:0 5px;border-radius:3px;background:var(--accent);color:#1A1326;font-size:6.5px;display:flex;align-items:center;font-weight:600}
+  .mini-row.selected{background:#251C39}
+  .mini-row.selected::before{content:"";position:absolute;left:0;top:0;bottom:0;width:2px;background:var(--accent)}
+  .mini-row.selected .num::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--accent);margin-right:3px;vertical-align:-1px;box-shadow:inset 0 0 0 2px #251C39}
+  .focus-note{display:flex;align-items:center;gap:7px;margin-top:auto;height:31px;padding:0 8px;border:1px solid #332A46;border-radius:5px;background:#17121F;color:#8E81A4;font-size:8px;line-height:1.4}
+  .focus-note .ico{width:11px;height:11px;color:var(--accent);flex:none}
+  .focus-specimens2{height:100%;padding:16px 18px;display:grid;grid-template-columns:1fr 1fr;grid-template-rows:1fr 1fr;gap:10px}
+  .specimen-box{border:1px solid #2C243C;border-radius:7px;background:#17121F;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;position:relative}
+  .specimen-box .name{position:absolute;left:8px;bottom:7px;font-size:7.5px;color:#7F7294}
+  .specimen-box .search-demo{width:170px;height:30px;display:flex;align-items:center;gap:6px;padding:0 8px;border:1px solid var(--accent);border-radius:5px;background:#191424;color:#DAD0EA;font-size:8.5px;box-shadow:0 0 0 2px rgba(201,178,255,.14)}
+  .specimen-box .search-demo .ico{width:11px;height:11px;color:#A99BBD}
+  .specimen-box .btn-demo{height:30px;padding:0 12px;border-radius:6px;background:var(--accent);color:#1A1326;font-size:9px;font-weight:600;outline:2px solid var(--accent);outline-offset:2px;box-shadow:0 0 0 5px rgba(201,178,255,.14)}
+  .specimen-box .seek-demo{width:180px;height:4px;border-radius:2px;background:#392E4C;position:relative;outline:2px solid var(--accent);outline-offset:4px;box-shadow:0 0 0 7px rgba(201,178,255,.1)}
+  .specimen-box .seek-demo i{position:absolute;left:0;top:0;bottom:0;width:52%;border-radius:2px;background:#B79CEF}
+  .specimen-box .seek-demo b{position:absolute;left:52%;top:50%;width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%;background:#F4ECFF;border:1px solid #B295FF}
+  .specimen-box .handle-demo{transform:scale(1.35)}
+
+  /* ---------- Capture mode ---------- */
+  html.capture,body.capture{min-width:0;background:#0C0A12}
+  body.capture .atlas-rail,body.capture .atlas-head,body.capture .sec-head,body.capture .notes,body.capture .atlas-footer{display:none!important}
+  body.capture .atlas-main{margin:0;padding:0}
+  body.capture .board-section{width:auto;margin:0}
+  body.capture .board,body.capture .cache-board,body.capture .float-board,body.capture .states-board{box-shadow:none;margin:0}
+
+  @media (prefers-reduced-motion:reduce){
+    html{scroll-behavior:auto}
+    *{transition:none!important}
+  }
+</style>
+</head>
+<body>
+<svg aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden">
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.4 18.6 12 8 18.6Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="7" y="5" width="3.4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.6" y="5" width="3.4" height="14" rx="1" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 24 24"><path d="M6 5v14"/><path d="M18.5 5.8 9 12l9.5 6.2Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-next" viewBox="0 0 24 24"><path d="M18 5v14"/><path d="M5.5 5.8 15 12l-9.5 6.2Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.4"/><path d="m15.6 15.6 4.1 4.1"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h8M17 7h3M4 17h5M14 17h6"/><circle cx="14.5" cy="7" r="2"/><circle cx="11.5" cy="17" r="2"/></symbol>
+  <symbol id="i-float" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="14" rx="2"/><path d="M12.5 11h5.5v5h-5.5z"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6.5 9.5 5.5 5 5.5-5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.8h5V7M7 7l.9 12h8.2L17 7M10 10.8v4.8M14 10.8v4.8"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3.5 7.2A2.2 2.2 0 0 1 5.7 5h4.1l2 2h6.5a2.2 2.2 0 0 1 2.2 2.2v7.6a2.2 2.2 0 0 1-2.2 2.2H5.7a2.2 2.2 0 0 1-2.2-2.2Z"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.3 4.4L19 7"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="m6 6 12 12M18 6 6 18"/></symbol>
+  <symbol id="i-volume" viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9Z"/><path d="M16 9.2a3.8 3.8 0 0 1 0 5.6M18.4 6.7a7.3 7.3 0 0 1 0 10.6"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 3.5 3 3-3 3M20 6.5H8.2A4.2 4.2 0 0 0 4 10.7v1M7 20.5l-3-3 3-3M4 17.5h11.8a4.2 4.2 0 0 0 4.2-4.2v-1"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 7.2v5.2l3.2 1.9"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M5 6.5h14M5 12h14M5 17.5h9"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="m12 3 2.1 6.4 6.4 2.1-6.4 2.1L12 20l-2.1-6.4L3.5 11.5l6.4-2.1Z" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6v12M15 6v12"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 4.5 21 20H3Z"/><path d="M12 9v4.5M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 10.8v5M12 7.7h.01"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4.5 12h14M13 6.5l5.5 5.5-5.5 5.5"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="6" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v10M8 10.5 12 14.5l4-4M5 19.5h14"/></symbol>
+  <symbol id="i-import" viewBox="0 0 24 24"><path d="M3.5 8a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z"/><path d="M12 16v-4.5M9.2 13.8 12 16.5l2.8-2.7"/></symbol>
+  <symbol id="i-return" viewBox="0 0 24 24"><path d="M9 14.5 4 9.5l5-5M4 9.5h10.5A5.5 5.5 0 0 1 20 15v3.5"/></symbol>
+  <symbol id="i-exit" viewBox="0 0 24 24"><path d="M12 3.5v8.8M6.4 6.8a7.8 7.8 0 1 0 11.2 0"/></symbol>
+  <symbol id="i-wmin" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
+  <symbol id="i-wmax" viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="1"/></symbol>
+  <symbol id="i-page-prev" viewBox="0 0 24 24"><path d="m14 6-6 6 6 6"/></symbol>
+  <symbol id="i-page-next" viewBox="0 0 24 24"><path d="m10 6 6 6-6 6"/></symbol>
+</svg>
+
+<div class="atlas-rail">
+  <div>
+    <div class="rail-brand">
+      <svg class="mark" viewBox="0 0 34 34" aria-hidden="true">
+        <defs><linearGradient id="sigil-grad" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#3A2D52"/><stop offset="1" stop-color="#17121F"/></linearGradient></defs>
+        <path d="M17 2.5 29.5 9.4v15.2L17 31.5 4.5 24.6V9.4Z" fill="url(#sigil-grad)" stroke="#4B3E66" stroke-width="1"/>
+        <path d="M17 2.5v29M4.5 9.4l12.5 6.4 12.5-6.4M4.5 24.6l12.5-8.8 12.5 8.8" stroke="#6A568C" stroke-opacity=".5" stroke-width=".8" fill="none"/>
+        <path d="M17 9.4l1.6 4.5 4.5 1.6-4.5 1.6-1.6 4.5-1.6-4.5-4.5-1.6 4.5-1.6Z" fill="#C9B2FF"/>
+        <circle cx="17" cy="15.5" r="1.1" fill="#17111F"/>
+      </svg>
+      <div><div class="rail-name">Citla</div><div class="rail-kicker">Obsidian Nocturne</div></div>
+    </div>
+  </div>
+  <div>
+    <div class="rail-label">Design boards</div>
+    <nav class="rail-nav">
+      <a href="#board-01" class="active"><span class="n">01</span>主窗口</a>
+      <a href="#board-02"><span class="n">02</span>批量选择</a>
+      <a href="#board-03"><span class="n">03</span>缓存位置设置</a>
+      <a href="#board-04"><span class="n">04</span>悬浮窗</a>
+      <a href="#board-05"><span class="n">05</span>状态图鉴</a>
+    </nav>
+  </div>
+  <div class="rail-foot">
+    <div class="swatches"><i style="background:#13111C"></i><i style="background:#211B30"></i><i style="background:#C9B2FF"></i><i style="background:#F5F1FF"></i></div>
+    <b>UI CONCEPT · V1.0</b><br>
+    冷紫 / 黑曜石切面 / 深夜星空<br>
+    仅新增设计文件，未改动播放器逻辑。
+  </div>
+</div>
+
+<main class="atlas-main">
+  <header class="atlas-head">
+    <p class="eyebrow">Citla / Windows desktop player / design draft</p>
+    <h1>曜夜 <em>·</em> Obsidian Nocturne</h1>
+    <p class="lede">以茜特菈莉的冷紫色调、黑曜石切面与深夜星空为线索。曜石黑 <b>#13111C</b> 承担底噪，烟紫 <b>#211B30</b> 划分面板，冷淡紫 <b>#C9B2FF</b> 只留给当前播放、选中范围与键盘焦点。星点与细线星轨退到标题区和空状态，曲目列表保持安静，方便从上到下扫读。</p>
+    <div class="palette">
+      <div class="swatch"><i style="background:#13111C"></i><span>#13111C</span><b>曜石黑</b></div>
+      <div class="swatch"><i style="background:#211B30"></i><span>#211B30</span><b>烟紫面板</b></div>
+      <div class="swatch"><i style="background:#C9B2FF"></i><span>#C9B2FF</span><b>冷淡紫</b></div>
+      <div class="swatch"><i style="background:#F5F1FF"></i><span>#F5F1FF</span><b>主文字</b></div>
+      <div class="swatch"><i style="background:#8FD9BE"></i><span>#8FD9BE</span><b>缓存完成</b></div>
+      <div class="swatch"><i style="background:#F0C783"></i><span>#F0C783</span><b>待迁移</b></div>
+      <div class="swatch"><i style="background:#FF9FB1"></i><span>#FF9FB1</span><b>迁移失败</b></div>
+    </div>
+    <div class="meta-row">
+      <div class="meta-item">Reference window<b>1200 × 820 DIP</b></div>
+      <div class="meta-item">Minimum window<b>960 × 640 DIP</b></div>
+      <div class="meta-item">List row<b>48 DIP · VirtualizingStackPanel</b></div>
+      <div class="meta-item">Focus ring<b>2 px #C9B2FF + 2 px offset</b></div>
+    </div>
+  </header>
+
+  <!-- 01 MAIN WINDOW -->
+  <section class="board-section" id="board-01" data-board="01">
+    <div class="sec-head">
+      <span class="sec-num">01</span>
+      <h2>主窗口 · 正在播放</h2>
+      <p>左侧歌单 / 中央三页签 / 底部固定播放栏</p>
+    </div>
+    <div class="board app" data-board="01">
+      <header class="app-header">
+        <div class="brand">
+          <svg class="mark" viewBox="0 0 34 34" aria-hidden="true">
+            <path d="M17 2.5 29.5 9.4v15.2L17 31.5 4.5 24.6V9.4Z" fill="url(#sigil-grad)" stroke="#4B3E66" stroke-width="1"/>
+            <path d="M17 2.5v29M4.5 9.4l12.5 6.4 12.5-6.4M4.5 24.6l12.5-8.8 12.5 8.8" stroke="#6A568C" stroke-opacity=".5" stroke-width=".8" fill="none"/>
+            <path d="M17 9.4l1.6 4.5 4.5 1.6-4.5 1.6-1.6 4.5-1.6-4.5-4.5-1.6 4.5-1.6Z" fill="#C9B2FF"/>
+            <circle cx="17" cy="15.5" r="1.1" fill="#17111F"/>
+          </svg>
+          <div><div class="brand-name">Citla</div><div class="brand-sub">Obsidian Audio</div></div>
+        </div>
+        <div class="header-sky" aria-hidden="true">
+          <svg viewBox="0 0 760 88" width="760" height="88" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <radialGradient id="sky-nebula-1" cx="56%" cy="30%" r="72%"><stop offset="0" stop-color="#C9B2FF" stop-opacity=".10"/><stop offset="1" stop-color="#C9B2FF" stop-opacity="0"/></radialGradient>
+            </defs>
+            <rect width="760" height="88" fill="url(#sky-nebula-1)"/>
+            <g fill="none" stroke="#C9B2FF">
+              <circle cx="650" cy="2" r="104" opacity=".09"/>
+              <circle cx="650" cy="2" r="158" opacity=".055"/>
+              <path d="M380 84C470 22 610 5 760 24" opacity=".1"/>
+              <path d="M500 90C560 44 650 30 760 37" opacity=".07"/>
+            </g>
+            <g fill="#F5F1FF">
+              <circle cx="191.8" cy="7.8" r="1.25" opacity="0.24"/><circle cx="285.5" cy="2.3" r="1.08" opacity="0.19"/><circle cx="664.1" cy="87.5" r="1.61" opacity="0.39"/><circle cx="487.9" cy="75.8" r="1.28" opacity="0.17"/><circle cx="106.6" cy="83.6" r="1.70" opacity="0.61"/><circle cx="418.4" cy="15.9" r="1.22" opacity="0.26"/><circle cx="716.8" cy="72.3" r="0.70" opacity="0.58"/><circle cx="354.9" cy="5.3" r="0.53" opacity="0.42"/><circle cx="630.8" cy="74.4" r="1.39" opacity="0.33"/><circle cx="445.1" cy="61.3" r="1.42" opacity="0.52"/><circle cx="752.6" cy="39.6" r="0.63" opacity="0.23"/><circle cx="340.0" cy="11.2" r="1.50" opacity="0.45"/><circle cx="611.5" cy="34.3" r="0.78" opacity="0.27"/><circle cx="14.5" cy="24.5" r="0.93" opacity="0.61"/><circle cx="726.5" cy="17.0" r="1.63" opacity="0.44"/><circle cx="255.9" cy="27.7" r="0.67" opacity="0.66"/><circle cx="78.3" cy="81.1" r="1.55" opacity="0.36"/><circle cx="539.6" cy="27.0" r="0.65" opacity="0.40"/><circle cx="89.2" cy="21.4" r="1.29" opacity="0.50"/><circle cx="372.9" cy="18.5" r="0.80" opacity="0.50"/><circle cx="670.2" cy="71.9" r="1.41" opacity="0.58"/><circle cx="305.2" cy="13.5" r="0.66" opacity="0.42"/><circle cx="495.3" cy="86.9" r="1.05" opacity="0.53"/><circle cx="327.0" cy="4.0" r="0.60" opacity="0.57"/><circle cx="743.8" cy="70.4" r="0.72" opacity="0.33"/><circle cx="215.2" cy="43.1" r="1.59" opacity="0.62"/><circle cx="150.2" cy="27.8" r="1.19" opacity="0.27"/><circle cx="306.9" cy="1.1" r="1.34" opacity="0.32"/><circle cx="360.5" cy="22.4" r="1.27" opacity="0.51"/><circle cx="420.1" cy="53.1" r="0.80" opacity="0.33"/><circle cx="317.9" cy="82.4" r="0.81" opacity="0.63"/><circle cx="722.0" cy="50.3" r="1.70" opacity="0.13"/><circle cx="194.0" cy="47.6" r="1.15" opacity="0.64"/><circle cx="744.7" cy="62.3" r="1.56" opacity="0.29"/><circle cx="428.7" cy="60.3" r="0.56" opacity="0.31"/><circle cx="349.2" cy="67.4" r="1.76" opacity="0.14"/><circle cx="437.5" cy="26.7" r="1.34" opacity="0.49"/><circle cx="355.5" cy="22.4" r="1.44" opacity="0.40"/><circle cx="26.0" cy="74.3" r="1.45" opacity="0.62"/><circle cx="561.3" cy="47.2" r="1.80" opacity="0.66"/><circle cx="472.0" cy="69.1" r="0.57" opacity="0.42"/><circle cx="468.0" cy="22.0" r="1.47" opacity="0.13"/><circle cx="714.8" cy="39.4" r="0.96" opacity="0.44"/><circle cx="433.8" cy="2.7" r="1.03" opacity="0.44"/><circle cx="52.9" cy="12.4" r="0.64" opacity="0.26"/><circle cx="214.7" cy="49.3" r="1.06" opacity="0.66"/>
+            </g>
+            <g fill="#C9B2FF">
+              <circle cx="445.1" cy="61.3" r="1.5" opacity=".7"/><circle cx="561.3" cy="47.2" r="1.4" opacity=".55"/><circle cx="215.2" cy="43.1" r="1.3" opacity=".5"/>
+            </g>
+            <path d="M552 22l2.2 6.3 6.3 2.2-6.3 2.2-2.2 6.3-2.2-6.3-6.3-2.2 6.3-2.2Z" fill="#C9B2FF" opacity=".72"/>
+            <path d="M668 56l1.2 3.4 3.4 1.2-3.4 1.2-1.2 3.4-1.2-3.4-3.4-1.2 3.4-1.2Z" fill="#F5F1FF" opacity=".5"/>
+          </svg>
+        </div>
+        <div class="header-actions">
+          <button class="account-pill" aria-label="选择账号：茜特菈莉">
+            <span class="avatar">茜</span><span>茜特菈莉</span>
+            <svg class="ico xs chev"><use href="#i-chev"/></svg>
+          </button>
+          <button class="icon-btn" title="悬浮窗" aria-label="打开悬浮窗"><svg class="ico"><use href="#i-float"/></svg></button>
+          <button class="icon-btn" title="设置" aria-label="设置"><svg class="ico"><use href="#i-settings"/></svg></button>
+          <span class="caption-divider"></span>
+          <div class="window-controls" aria-hidden="true">
+            <button class="win-btn"><svg class="ico sm"><use href="#i-wmin"/></svg></button>
+            <button class="win-btn"><svg class="ico sm"><use href="#i-wmax"/></svg></button>
+            <button class="win-btn close"><svg class="ico sm"><use href="#i-x"/></svg></button>
+          </div>
+        </div>
+      </header>
+
+      <div class="app-body">
+        <aside class="sidebar">
+          <div class="side-head"><span>我的歌单</span><button class="icon-btn sm" title="新建歌单" aria-label="新建歌单"><svg class="ico sm"><use href="#i-plus"/></svg></button></div>
+          <div class="playlist-list">
+            <button class="pl-item"><span class="pl-glyph"><svg class="ico sm"><use href="#i-star"/></svg></span><span class="pl-name">默认歌单</span><span class="pl-count">18</span></button>
+            <button class="pl-item active"><span class="pl-glyph"><svg class="ico sm"><use href="#i-star"/></svg></span><span class="pl-name">深夜星轨</span><span class="pl-count">128</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">冷色回声</span><span class="pl-count">23</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">黑曜石切面</span><span class="pl-count">12</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">凌晨两点的 B 站</span><span class="pl-count">34</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">清晨低频</span><span class="pl-count">19</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">未命名现场</span><span class="pl-count">5</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">待整理</span><span class="pl-count">7</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">星尘 live</span><span class="pl-count">41</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">雨夜白噪</span><span class="pl-count">9</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">蓝调切片</span><span class="pl-count">27</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">夜间模式</span><span class="pl-count">11</span></button>
+          </div>
+          <div class="side-sep"></div>
+          <div class="side-foot">
+            <div class="cache-note"><span class="dot ok"></span><span>后台缓存 3 首</span><span class="sep">·</span><span>已完成 86</span></div>
+            <button class="btn ghost"><svg class="ico sm"><use href="#i-import"/></svg>导入 B 站收藏夹</button>
+          </div>
+        </aside>
+
+        <main class="content">
+          <div class="page-head">
+            <div>
+              <div class="crumb">我的歌单<span>/</span>深夜星轨</div>
+              <h1>深夜星轨</h1>
+              <div class="page-meta"><span>128 首</span><span class="sep"></span><span>已缓存 86 首</span><span class="sep"></span><span>每页 50 条</span></div>
+            </div>
+            <div class="page-head-right">
+              <span class="status-pill"><span class="spin-dot"></span>后台缓存 3 首</span>
+              <button class="icon-btn" title="删除歌单" aria-label="删除歌单"><svg class="ico sm"><use href="#i-trash"/></svg></button>
+            </div>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="内容页签">
+            <button class="tab active" role="tab" aria-selected="true"><svg class="ico"><use href="#i-list"/></svg>歌单曲目<span class="tab-count">128</span></button>
+            <button class="tab" role="tab"><svg class="ico"><use href="#i-search"/></svg>搜索结果</button>
+            <button class="tab" role="tab"><svg class="ico"><use href="#i-clock"/></svg>播放历史<span class="tab-count">1000</span></button>
+          </div>
+
+          <div class="toolbar">
+            <label class="search-field">
+              <svg class="ico sm" style="color:#85779B"><use href="#i-search"/></svg>
+              <input placeholder="搜索标题或 BV 号" aria-label="歌单内搜索">
+              <span class="search-scope">整张歌单</span>
+            </label>
+            <div class="spacer"></div>
+            <button class="btn"><svg class="ico"><use href="#i-check"/></svg>批量选择</button>
+          </div>
+
+          <div class="table-head">
+            <span class="col-num">#</span><span>曲目</span><span class="col-cache">缓存</span><span class="col-act">操作</span>
+          </div>
+
+          <div class="track-list">
+            <div class="track-row">
+              <span class="col-num">01</span>
+              <span class="track-main"><span class="track-title">夜航星</span><span class="track-sub">BV1Cx4y1s7nD</span></span>
+              <span class="cache-pill cached"><span class="dot"></span>已缓存</span>
+              <span class="row-actions"><button class="icon-btn" title="播放"><svg class="ico sm"><use href="#i-play"/></svg></button><button class="icon-btn" title="缓存"><svg class="ico sm"><use href="#i-download"/></svg></button><button class="icon-btn danger" title="移除"><svg class="ico sm"><use href="#i-trash"/></svg></button></span>
+            </div>
+            <div class="track-row">
+              <span class="col-num">02</span>
+              <span class="track-main"><span class="track-title">冷色回声</span><span class="track-sub">BV1Qp4y1t7Ka</span></span>
+              <span class="cache-pill cached"><span class="dot"></span>已缓存</span>
+              <span class="row-actions"><button class="icon-btn" title="播放"><svg class="ico sm"><use href="#i-play"/></svg></button><button class="icon-btn" title="缓存"><svg class="ico sm"><use href="#i-download"/></svg></button><button class="icon-btn danger" title="移除"><svg class="ico sm"><use href="#i-trash"/></svg></button></span>
+            </div>
+            <div class="track-row">
+              <span class="col-num">03</span>
+              <span class="track-main"><span class="track-title">黑曜石切面</span><span class="track-sub">BV1nz4y1d7Se</span></span>
+              <span class="cache-pill downloading"><span class="dot"></span>缓存中</span>
+              <span class="row-actions"><button class="icon-btn" title="播放"><svg class="ico sm"><use href="#i-play"/></svg></button><button class="icon-btn" title="缓存"><svg class="ico sm"><use href="#i-download"/></svg></button><button class="icon-btn danger" title="移除"><svg class="ico sm"><use href="#i-trash"/></svg></button></span>
+            </div>
+            <div class="track-row is-current">
+              <span class="col-num"><span class="eq" aria-label="正在播放"><i></i><i></i><i></i><i></i></span></span>
+              <span class="track-main"><span class="track-title">茜色极光</span><span class="track-sub">正在播放 · BV1kw4y1c7Yu</span></span>
+              <span class="cache-pill cached"><span class="dot"></span>已缓存</span>
+              <span class="row-actions"><button class="icon-btn" title="暂停"><svg class="ico sm"><use href="#i-pause"/></svg></button><button class="icon-btn" title="缓存"><svg class="ico sm"><use href="#i-download"/></svg></button><button class="icon-btn danger" title="移除"><svg class="ico sm"><use href="#i-trash"/></svg></button></span>
+            </div>
+            <div class="track-row">
+              <span class="col-num">05</span>
+              <span class="track-main"><span class="track-title">月落之后</span><span class="track-sub">BV1Zs4y1r7Gm</span></span>
+              <span class="cache-pill cached"><span class="dot"></span>已缓存</span>
+              <span class="row-actions"><button class="icon-btn" title="播放"><svg class="ico sm"><use href="#i-play"/></svg></button><button class="icon-btn" title="缓存"><svg class="ico sm"><use href="#i-download"/></svg></button><button class="icon-btn danger" title="移除"><svg class="ico sm"><use href="#i-trash"/></svg></button></span>
+            </div>
+            <div class="track-row is-hover">
+              <span class="col-num">06</span>
+              <span class="track-main"><span class="track-title">星轨以南</span><span class="track-sub">BV1yD4y1m7Pa</span></span>
+              <span class="cache-pill waiting"><span class="dot"></span>待缓存</span>
+              <span class="row-actions"><button class="icon-btn" title="播放"><svg class="ico sm"><use href="#i-play"/></svg></button><button class="icon-btn" title="缓存"><svg class="ico sm"><use href="#i-download"/></svg></button><button class="icon-btn danger" title="移除"><svg class="ico sm"><use href="#i-trash"/></svg></button></span>
+            </div>
+            <div class="track-row">
+              <span class="col-num">07</span>
+              <span class="track-main"><span class="track-title">低温潮汐</span><span class="track-sub">BV1xR4y1j7Lq</span></span>
+              <span class="cache-pill cached"><span class="dot"></span>已缓存</span>
+              <span class="row-actions"><button class="icon-btn" title="播放"><svg class="ico sm"><use href="#i-play"/></svg></button><button class="icon-btn" title="缓存"><svg class="ico sm"><use href="#i-download"/></svg></button><button class="icon-btn danger" title="移除"><svg class="ico sm"><use href="#i-trash"/></svg></button></span>
+            </div>
+            <div class="track-row">
+              <span class="col-num">08</span>
+              <span class="track-main"><span class="track-title">无人的灯塔</span><span class="track-sub">BV1bF4y1w7Nc</span></span>
+              <span class="cache-pill waiting"><span class="dot"></span>待缓存</span>
+              <span class="row-actions"><button class="icon-btn" title="播放"><svg class="ico sm"><use href="#i-play"/></svg></button><button class="icon-btn" title="缓存"><svg class="ico sm"><use href="#i-download"/></svg></button><button class="icon-btn danger" title="移除"><svg class="ico sm"><use href="#i-trash"/></svg></button></span>
+            </div>
+          </div>
+
+          <div class="pagination">
+            <span class="page-info">每页 <b>50</b> 条 · 共 <b>128</b> 条</span>
+            <div class="pager">
+              <button class="page-btn" disabled><svg class="ico"><use href="#i-page-prev"/></svg>上一页</button>
+              <span class="page-now">1 / 3</span>
+              <button class="page-btn">下一页<svg class="ico"><use href="#i-page-next"/></svg></button>
+            </div>
+          </div>
+        </main>
+      </div>
+
+      <footer class="player-bar">
+        <div class="now-playing">
+          <div class="cover" aria-hidden="true"></div>
+          <div class="now-copy">
+            <div class="now-kicker"><span class="eq"><i></i><i></i><i></i><i></i></span>正在播放</div>
+            <div class="now-title">茜色极光</div>
+            <div class="now-sub">深夜星轨 · 第 4 首</div>
+          </div>
+        </div>
+        <div class="transport">
+          <div class="transport-row">
+            <button class="tbtn" title="上一首" aria-label="上一首"><svg class="ico"><use href="#i-prev"/></svg></button>
+            <button class="play-btn" title="暂停" aria-label="暂停"><svg class="ico"><use href="#i-pause"/></svg></button>
+            <button class="tbtn" title="下一首" aria-label="下一首"><svg class="ico"><use href="#i-next"/></svg></button>
+            <span class="t-divider"></span>
+            <button class="mode-btn" title="播放模式"><svg class="ico"><use href="#i-repeat"/></svg>随机循环</button>
+          </div>
+          <div class="progress-row">
+            <span class="time">1:42</span>
+            <div class="seek" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="258" aria-valuenow="102" tabindex="0"><span class="seek-fill"></span><span class="seek-thumb"></span></div>
+            <span class="time">4:18</span>
+          </div>
+        </div>
+        <div class="volume">
+          <span class="vol-label">音量</span>
+          <button class="icon-btn" title="静音" aria-label="静音"><svg class="ico sm"><use href="#i-volume"/></svg></button>
+          <div class="vol-slider" role="slider" aria-label="播放器音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72" tabindex="0"><span class="vol-fill"></span><span class="vol-thumb"></span></div>
+          <span class="vol-value">72%</span>
+        </div>
+      </footer>
+    </div>
+    <div class="notes">
+      <div class="note"><b>标题区 / Title field</b><span>星点与两段极细星轨只出现在顶部 88 DIP 区域，右侧渐隐保证账号与窗口按钮的对比度。</span></div>
+      <div class="note"><b>曲目行 / Quiet rows</b><span>48 DIP 固定行高，背景保持曜石黑；仅当前行获得 2 px 冷紫引线，悬停时才出现行操作。</span></div>
+      <div class="note"><b>底栏 / Always legible</b><span>曲名、已播、总时长、进度与独立音量常驻；时间使用等宽数字，进度与音量各自独立。</span></div>
+    </div>
+  </section>
+
+  <!-- 02 BATCH -->
+  <section class="board-section" id="board-02" data-board="02">
+    <div class="sec-head">
+      <span class="sec-num">02</span>
+      <h2>批量选择 · 已选 6 / 本页 50</h2>
+      <p>选择范围、已选行与当前播放行同时可辨</p>
+    </div>
+    <div class="board app batch" data-board="02">
+      <header class="app-header">
+        <div class="brand">
+          <svg class="mark" viewBox="0 0 34 34" aria-hidden="true">
+            <path d="M17 2.5 29.5 9.4v15.2L17 31.5 4.5 24.6V9.4Z" fill="url(#sigil-grad)" stroke="#4B3E66" stroke-width="1"/>
+            <path d="M17 2.5v29M4.5 9.4l12.5 6.4 12.5-6.4M4.5 24.6l12.5-8.8 12.5 8.8" stroke="#6A568C" stroke-opacity=".5" stroke-width=".8" fill="none"/>
+            <path d="M17 9.4l1.6 4.5 4.5 1.6-4.5 1.6-1.6 4.5-1.6-4.5-4.5-1.6 4.5-1.6Z" fill="#C9B2FF"/>
+            <circle cx="17" cy="15.5" r="1.1" fill="#17111F"/>
+          </svg>
+          <div><div class="brand-name">Citla</div><div class="brand-sub">Obsidian Audio</div></div>
+        </div>
+        <div class="header-sky" aria-hidden="true">
+          <svg viewBox="0 0 760 88" width="760" height="88" preserveAspectRatio="xMidYMid slice">
+            <defs>
+              <radialGradient id="sky-nebula-2" cx="56%" cy="30%" r="72%"><stop offset="0" stop-color="#C9B2FF" stop-opacity=".10"/><stop offset="1" stop-color="#C9B2FF" stop-opacity="0"/></radialGradient>
+            </defs>
+            <rect width="760" height="88" fill="url(#sky-nebula-2)"/>
+            <g fill="none" stroke="#C9B2FF">
+              <circle cx="650" cy="2" r="104" opacity=".09"/><circle cx="650" cy="2" r="158" opacity=".055"/>
+              <path d="M380 84C470 22 610 5 760 24" opacity=".1"/><path d="M500 90C560 44 650 30 760 37" opacity=".07"/>
+            </g>
+            <g fill="#F5F1FF">
+              <circle cx="191.8" cy="7.8" r="1.25" opacity="0.24"/><circle cx="285.5" cy="2.3" r="1.08" opacity="0.19"/><circle cx="664.1" cy="87.5" r="1.61" opacity="0.39"/><circle cx="487.9" cy="75.8" r="1.28" opacity="0.17"/><circle cx="106.6" cy="83.6" r="1.70" opacity="0.61"/><circle cx="418.4" cy="15.9" r="1.22" opacity="0.26"/><circle cx="716.8" cy="72.3" r="0.70" opacity="0.58"/><circle cx="354.9" cy="5.3" r="0.53" opacity="0.42"/><circle cx="630.8" cy="74.4" r="1.39" opacity="0.33"/><circle cx="445.1" cy="61.3" r="1.42" opacity="0.52"/><circle cx="752.6" cy="39.6" r="0.63" opacity="0.23"/><circle cx="340.0" cy="11.2" r="1.50" opacity="0.45"/><circle cx="611.5" cy="34.3" r="0.78" opacity="0.27"/><circle cx="14.5" cy="24.5" r="0.93" opacity="0.61"/><circle cx="726.5" cy="17.0" r="1.63" opacity="0.44"/><circle cx="255.9" cy="27.7" r="0.67" opacity="0.66"/><circle cx="78.3" cy="81.1" r="1.55" opacity="0.36"/><circle cx="539.6" cy="27.0" r="0.65" opacity="0.40"/><circle cx="89.2" cy="21.4" r="1.29" opacity="0.50"/><circle cx="372.9" cy="18.5" r="0.80" opacity="0.50"/><circle cx="670.2" cy="71.9" r="1.41" opacity="0.58"/><circle cx="305.2" cy="13.5" r="0.66" opacity="0.42"/><circle cx="495.3" cy="86.9" r="1.05" opacity="0.53"/><circle cx="327.0" cy="4.0" r="0.60" opacity="0.57"/><circle cx="743.8" cy="70.4" r="0.72" opacity="0.33"/><circle cx="215.2" cy="43.1" r="1.59" opacity="0.62"/><circle cx="150.2" cy="27.8" r="1.19" opacity="0.27"/><circle cx="306.9" cy="1.1" r="1.34" opacity="0.32"/><circle cx="360.5" cy="22.4" r="1.27" opacity="0.51"/><circle cx="420.1" cy="53.1" r="0.80" opacity="0.33"/><circle cx="317.9" cy="82.4" r="0.81" opacity="0.63"/><circle cx="722.0" cy="50.3" r="1.70" opacity="0.13"/><circle cx="194.0" cy="47.6" r="1.15" opacity="0.64"/><circle cx="744.7" cy="62.3" r="1.56" opacity="0.29"/><circle cx="428.7" cy="60.3" r="0.56" opacity="0.31"/><circle cx="349.2" cy="67.4" r="1.76" opacity="0.14"/><circle cx="437.5" cy="26.7" r="1.34" opacity="0.49"/><circle cx="355.5" cy="22.4" r="1.44" opacity="0.40"/><circle cx="26.0" cy="74.3" r="1.45" opacity="0.62"/><circle cx="561.3" cy="47.2" r="1.80" opacity="0.66"/><circle cx="472.0" cy="69.1" r="0.57" opacity="0.42"/><circle cx="468.0" cy="22.0" r="1.47" opacity="0.13"/><circle cx="714.8" cy="39.4" r="0.96" opacity="0.44"/><circle cx="433.8" cy="2.7" r="1.03" opacity="0.44"/><circle cx="52.9" cy="12.4" r="0.64" opacity="0.26"/><circle cx="214.7" cy="49.3" r="1.06" opacity="0.66"/>
+            </g>
+            <g fill="#C9B2FF"><circle cx="445.1" cy="61.3" r="1.5" opacity=".7"/><circle cx="561.3" cy="47.2" r="1.4" opacity=".55"/><circle cx="215.2" cy="43.1" r="1.3" opacity=".5"/></g>
+            <path d="M552 22l2.2 6.3 6.3 2.2-6.3 2.2-2.2 6.3-2.2-6.3-6.3-2.2 6.3-2.2Z" fill="#C9B2FF" opacity=".72"/>
+            <path d="M668 56l1.2 3.4 3.4 1.2-3.4 1.2-1.2 3.4-1.2-3.4-3.4-1.2 3.4-1.2Z" fill="#F5F1FF" opacity=".5"/>
+          </svg>
+        </div>
+        <div class="header-actions">
+          <button class="account-pill" aria-label="选择账号：茜特菈莉"><span class="avatar">茜</span><span>茜特菈莉</span><svg class="ico xs chev"><use href="#i-chev"/></svg></button>
+          <button class="icon-btn" title="悬浮窗" aria-label="打开悬浮窗"><svg class="ico"><use href="#i-float"/></svg></button>
+          <button class="icon-btn" title="设置" aria-label="设置"><svg class="ico"><use href="#i-settings"/></svg></button>
+          <span class="caption-divider"></span>
+          <div class="window-controls" aria-hidden="true"><button class="win-btn"><svg class="ico sm"><use href="#i-wmin"/></svg></button><button class="win-btn"><svg class="ico sm"><use href="#i-wmax"/></svg></button><button class="win-btn close"><svg class="ico sm"><use href="#i-x"/></svg></button></div>
+        </div>
+      </header>
+
+      <div class="app-body">
+        <aside class="sidebar">
+          <div class="side-head"><span>我的歌单</span><button class="icon-btn sm" title="新建歌单" aria-label="新建歌单"><svg class="ico sm"><use href="#i-plus"/></svg></button></div>
+          <div class="playlist-list">
+            <button class="pl-item"><span class="pl-glyph"><svg class="ico sm"><use href="#i-star"/></svg></span><span class="pl-name">默认歌单</span><span class="pl-count">18</span></button>
+            <button class="pl-item active"><span class="pl-glyph"><svg class="ico sm"><use href="#i-star"/></svg></span><span class="pl-name">深夜星轨</span><span class="pl-count">128</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">冷色回声</span><span class="pl-count">23</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">黑曜石切面</span><span class="pl-count">12</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">凌晨两点的 B 站</span><span class="pl-count">34</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">清晨低频</span><span class="pl-count">19</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">未命名现场</span><span class="pl-count">5</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">待整理</span><span class="pl-count">7</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">星尘 live</span><span class="pl-count">41</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">雨夜白噪</span><span class="pl-count">9</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">蓝调切片</span><span class="pl-count">27</span></button>
+            <button class="pl-item"><span class="pl-glyph"><span class="pl-dot"></span></span><span class="pl-name">夜间模式</span><span class="pl-count">11</span></button>
+          </div>
+          <div class="side-sep"></div>
+          <div class="side-foot">
+            <div class="cache-note"><span class="dot ok"></span><span>后台缓存 3 首</span><span class="sep">·</span><span>已完成 86</span></div>
+            <button class="btn ghost"><svg class="ico sm"><use href="#i-import"/></svg>导入 B 站收藏夹</button>
+          </div>
+        </aside>
+
+        <main class="content">
+          <div class="page-head">
+            <div>
+              <div class="crumb">我的歌单<span>/</span>深夜星轨</div>
+              <h1>深夜星轨</h1>
+              <div class="page-meta"><span>128 首</span><span class="sep"></span><span>本页 50 首</span><span class="sep"></span><span>已选择 6 首</span></div>
+            </div>
+            <div class="page-head-right">
+              <span class="status-pill" style="border-color:rgba(201,178,255,.38);color:var(--accent)"><span class="spin-dot"></span>批量模式</span>
+              <button class="icon-btn" title="删除歌单" aria-label="删除歌单"><svg class="ico sm"><use href="#i-trash"/></svg></button>
+            </div>
+          </div>
+
+          <div class="tabs" role="tablist" aria-label="内容页签">
+            <button class="tab active" role="tab" aria-selected="true"><svg class="ico"><use href="#i-list"/></svg>歌单曲目<span class="tab-count">128</span></button>
+            <button class="tab" role="tab"><svg class="ico"><use href="#i-search"/></svg>搜索结果</button>
+            <button class="tab" role="tab"><svg class="ico"><use href="#i-clock"/></svg>播放历史<span class="tab-count">1000</span></button>
+          </div>
+
+          <div class="toolbar">
+            <label class="search-field">
+              <svg class="ico sm" style="color:#85779B"><use href="#i-search"/></svg>
+              <input placeholder="搜索标题或 BV 号" aria-label="歌单内搜索">
+              <span class="search-scope">整张歌单</span>
+            </label>
+            <div class="spacer"></div>
+            <button class="btn exit-batch"><svg class="ico"><use href="#i-check"/></svg>退出批量</button>
+          </div>
+
+          <div class="selection-bar">
+            <label class="bulk-check"><span class="checkbox mixed" role="checkbox" aria-checked="mixed" aria-label="全选本页"></span>全选本页</label>
+            <span class="scope-chip"><svg class="ico"><use href="#i-list"/></svg>范围：本页 50 首</span>
+            <span class="sel-count"><b>6</b> / 50 已选</span>
+            <span class="sel-meter"><i></i></span>
+            <span class="spacer"></span>
+            <button class="btn small">加入歌单</button>
+            <button class="btn small danger"><svg class="ico sm"><use href="#i-trash"/></svg>批量移除</button>
+            <button class="btn small ghost">取消选择</button>
+          </div>
+
+          <div class="table-head">
+            <span><span class="checkbox mixed" role="checkbox" aria-checked="mixed" aria-label="全选本页"></span></span>
+            <span class="col-num">#</span><span>曲目</span><span class="col-cache">缓存</span>
+          </div>
+
+          <div class="track-list">
+            <div class="track-row is-selected">
+              <span><span class="checkbox checked" role="checkbox" aria-checked="true" aria-label="已选择"><svg class="ico"><use href="#i-check"/></svg></span></span>
+              <span class="col-num">01</span>
+              <span class="track-main"><span class="track-title">夜航星</span><span class="track-sub">BV1Cx4y1s7nD</span></span>
+              <span class="cache-pill cached"><span class="dot"></span>已缓存</span>
+            </div>
+            <div class="track-row is-selected">
+              <span><span class="checkbox checked" role="checkbox" aria-checked="true" aria-label="已选择"><svg class="ico"><use href="#i-check"/></svg></span></span>
+              <span class="col-num">02</span>
+              <span class="track-main"><span class="track-title">冷色回声</span><span class="track-sub">BV1Qp4y1t7Ka</span></span>
+              <span class="cache-pill cached"><span class="dot"></span>已缓存</span>
+            </div>
+            <div class="track-row">
+              <span><span class="checkbox" role="checkbox" aria-checked="false" aria-label="未选择"></span></span>
+              <span class="col-num">03</span>
+              <span class="track-main"><span class="track-title">黑曜石切面</span><span class="track-sub">BV1nz4y1d7Se</span></span>
+              <span class="cache-pill downloading"><span class="dot"></span>缓存中</span>
+            </div>
+            <div class="track-row is-selected is-current">
+              <span><span class="checkbox checked" role="checkbox" aria-checked="true" aria-label="已选择"><svg class="ico"><use href="#i-check"/></svg></span></span>
+              <span class="col-num"><span class="eq" aria-label="正在播放"><i></i><i></i><i></i><i></i></span></span>
+              <span class="track-main"><span class="track-title">茜色极光</span><span class="track-sub">正在播放 · BV1kw4y1c7Yu</span></span>
+              <span class="cache-pill cached"><span class="dot"></span>已缓存</span>
+            </div>
+            <div class="track-row is-selected">
+              <span><span class="checkbox checked" role="checkbox" aria-checked="true" aria-label="已选择"><svg class="ico"><use href="#i-check"/></svg></span></span>
+              <span class="col-num">05</span>
+              <span class="track-main"><span class="track-title">月落之后</span><span class="track-sub">BV1Zs4y1r7Gm</span></span>
+              <span class="cache-pill cached"><span class="dot"></span>已缓存</span>
+            </div>
+            <div class="track-row is-selected">
+              <span><span class="checkbox checked" role="checkbox" aria-checked="true" aria-label="已选择"><svg class="ico"><use href="#i-check"/></svg></span></span>
+              <span class="col-num">06</span>
+              <span class="track-main"><span class="track-title">星轨以南</span><span class="track-sub">BV1yD4y1m7Pa</span></span>
+              <span class="cache-pill waiting"><span class="dot"></span>待缓存</span>
+            </div>
+            <div class="track-row is-selected">
+              <span><span class="checkbox checked" role="checkbox" aria-checked="true" aria-label="已选择"><svg class="ico"><use href="#i-check"/></svg></span></span>
+              <span class="col-num">07</span>
+              <span class="track-main"><span class="track-title">低温潮汐</span><span class="track-sub">BV1xR4y1j7Lq</span></span>
+              <span class="cache-pill cached"><span class="dot"></span>已缓存</span>
+            </div>
+            <div class="track-row">
+              <span><span class="checkbox" role="checkbox" aria-checked="false" aria-label="未选择"></span></span>
+              <span class="col-num">08</span>
+              <span class="track-main"><span class="track-title">无人的灯塔</span><span class="track-sub">BV1bF4y1w7Nc</span></span>
+              <span class="cache-pill waiting"><span class="dot"></span>待缓存</span>
+            </div>
+          </div>
+
+          <div class="pagination">
+            <span class="page-info">每页 <b>50</b> 条 · 共 <b>128</b> 条</span>
+            <div class="pager"><button class="page-btn" disabled><svg class="ico"><use href="#i-page-prev"/></svg>上一页</button><span class="page-now">1 / 3</span><button class="page-btn">下一页<svg class="ico"><use href="#i-page-next"/></svg></button></div>
+          </div>
+        </main>
+      </div>
+
+      <footer class="player-bar">
+        <div class="now-playing">
+          <div class="cover" aria-hidden="true"></div>
+          <div class="now-copy"><div class="now-kicker"><span class="eq"><i></i><i></i><i></i><i></i></span>正在播放</div><div class="now-title">茜色极光</div><div class="now-sub">深夜星轨 · 第 4 首</div></div>
+        </div>
+        <div class="transport">
+          <div class="transport-row">
+            <button class="tbtn" title="上一首" aria-label="上一首"><svg class="ico"><use href="#i-prev"/></svg></button>
+            <button class="play-btn" title="暂停" aria-label="暂停"><svg class="ico"><use href="#i-pause"/></svg></button>
+            <button class="tbtn" title="下一首" aria-label="下一首"><svg class="ico"><use href="#i-next"/></svg></button>
+            <span class="t-divider"></span>
+            <button class="mode-btn" title="播放模式"><svg class="ico"><use href="#i-repeat"/></svg>随机循环</button>
+          </div>
+          <div class="progress-row">
+            <span class="time">1:42</span>
+            <div class="seek" role="slider" aria-label="播放进度" aria-valuemin="0" aria-valuemax="258" aria-valuenow="102" tabindex="0"><span class="seek-fill"></span><span class="seek-thumb"></span></div>
+            <span class="time">4:18</span>
+          </div>
+        </div>
+        <div class="volume">
+          <span class="vol-label">音量</span>
+          <button class="icon-btn" title="静音" aria-label="静音"><svg class="ico sm"><use href="#i-volume"/></svg></button>
+          <div class="vol-slider" role="slider" aria-label="播放器音量" aria-valuemin="0" aria-valuemax="100" aria-valuenow="72" tabindex="0"><span class="vol-fill"></span><span class="vol-thumb"></span></div>
+          <span class="vol-value">72%</span>
+        </div>
+      </footer>
+    </div>
+    <div class="notes">
+      <div class="note"><b>全选范围可见</b><span>规则写在操作条里：复选框 +「全选本页」+「范围：本页 50 首」+ 6 / 50 计数与细进度条，翻页即清空。</span></div>
+      <div class="note"><b>已选行</b><span>烟紫底 + 左侧 2 px 冷紫引线 + 实心勾选框；未选行保持平静，当前播放行仍保留均衡器与标题强调。</span></div>
+      <div class="note"><b>状态不靠颜色</b><span>已选、当前播放与键盘焦点分别用勾选、均衡器、外圈表示；灰度或色弱环境仍能区分。</span></div>
+    </div>
+  </section>
+
+  <!-- 03 CACHE -->
+  <section class="board-section" id="board-03" data-board="03">
+    <div class="sec-head">
+      <span class="sec-num">03</span>
+      <h2>缓存位置设置 · 四种状态</h2>
+      <p>正常 / 待迁移 / 正在迁移 / 迁移失败</p>
+    </div>
+    <div class="cache-board" data-board="03">
+      <div class="cache-grid">
+        <!-- A -->
+        <div class="state-wrap">
+          <div class="state-label"><span class="idx">A</span>正常 · 自定义位置<span class="tag">保存后重新打开生效</span></div>
+          <div class="dialog">
+            <div class="dlg-head">
+              <div><div class="eyebrow">Player settings</div><h3>播放器设置</h3></div>
+              <button class="icon-btn sm" title="关闭" aria-label="关闭"><svg class="ico sm"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="seg"><button>常规</button><button class="active">音频缓存</button></div>
+            <div class="dlg-body">
+              <div class="sect-head"><div><h4>音频缓存位置</h4><p>离线音频单独存放；歌单、账号与历史仍在 music.db。</p></div><span class="badge ok"><svg class="ico xs"><use href="#i-check"/></svg>已保存</span></div>
+              <div class="path-card">
+                <div class="path-top"><span class="path-label">当前使用</span><span class="path-tag">自定义</span></div>
+                <div class="path-value"><svg class="ico"><use href="#i-folder"/></svg><span>D:\CitlaCache\Citla Music Audio-8f3c2d1a</span></div>
+                <div class="path-note">已缓存 86 首 · 更改位置后，下次启动完成迁移再使用新目录</div>
+              </div>
+              <div class="settings-actions">
+                <button class="btn primary"><svg class="ico sm"><use href="#i-folder"/></svg>选择文件夹…</button>
+                <button class="btn">恢复默认</button>
+                <button class="btn" disabled>取消待迁移</button>
+              </div>
+              <div class="info-line"><svg class="ico"><use href="#i-info"/></svg><span>只移动音频文件。禁止选择系统目录、其他用户目录、盘符根目录、网络盘或链接目录。</span></div>
+              <div class="policy-row">
+                <span><svg class="ico"><use href="#i-check"/></svg>本机文件夹</span>
+                <span><svg class="ico"><use href="#i-check"/></svg>非系统 / 用户目录</span>
+                <span><svg class="ico"><use href="#i-check"/></svg>非网络盘 / 链接目录</span>
+              </div>
+              <div class="flow-note"><span class="step now">保存此页</span><svg class="ico"><use href="#i-arrow"/></svg><span class="step">彻底退出</span><svg class="ico"><use href="#i-arrow"/></svg><span class="step">重新打开并复制</span></div>
+            </div>
+            <div class="dlg-foot"><span class="foot-note">保存后需从托盘或悬浮窗彻底退出，再重新打开</span><button class="btn">取消</button><button class="btn primary">保存</button></div>
+          </div>
+        </div>
+
+        <!-- B -->
+        <div class="state-wrap">
+          <div class="state-label"><span class="idx">B</span>待迁移 · 已排入下次启动<span class="tag">可取消</span></div>
+          <div class="dialog">
+            <div class="dlg-head">
+              <div><div class="eyebrow">Player settings</div><h3>播放器设置</h3></div>
+              <button class="icon-btn sm" title="关闭" aria-label="关闭"><svg class="ico sm"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="seg"><button>常规</button><button class="active">音频缓存</button></div>
+            <div class="dlg-body">
+              <div class="sect-head"><div><h4>音频缓存位置</h4><p>已记录迁移目标，重新打开播放器时执行。</p></div><span class="badge warn">待迁移</span></div>
+              <div class="path-card">
+                <div class="route">
+                  <div class="route-row"><span class="tag">原目录</span><svg class="ico"><use href="#i-folder"/></svg><span>%LOCALAPPDATA%\MusicPlayer\Audio</span></div>
+                  <div class="route-arrow"><svg class="ico"><use href="#i-arrow"/></svg></div>
+                  <div class="route-row target"><span class="tag">将迁移</span><svg class="ico"><use href="#i-folder"/></svg><span>D:\CitlaCache\Citla Music Audio-8f3c2d1a</span></div>
+                </div>
+              </div>
+              <div class="info-line warn"><svg class="ico"><use href="#i-alert"/></svg><span>请从托盘或悬浮窗彻底退出，再重新打开播放器。迁移完成前，原目录仍可正常播放。</span></div>
+              <div class="settings-actions">
+                <button class="btn">选择其他文件夹…</button>
+                <button class="btn">恢复默认</button>
+                <button class="btn accent"><svg class="ico sm"><use href="#i-x"/></svg>取消待迁移</button>
+              </div>
+              <div class="flow-note"><span class="step done"><svg class="ico"><use href="#i-check"/></svg>计划已保存</span><svg class="ico"><use href="#i-arrow"/></svg><span class="step now">彻底退出</span><svg class="ico"><use href="#i-arrow"/></svg><span class="step">重新打开并复制</span></div>
+            </div>
+            <div class="dlg-foot"><span class="foot-note">迁移计划已保存</span><button class="btn primary">关闭</button></div>
+          </div>
+        </div>
+
+        <!-- C -->
+        <div class="state-wrap">
+          <div class="state-label"><span class="idx">C</span>正在迁移 · 启动阶段<span class="tag">42%</span></div>
+          <div class="dialog">
+            <div class="dlg-head">
+              <div class="migrate-head">
+                <span class="migrate-icon"><svg class="ico" style="width:18px;height:18px"><use href="#i-download"/></svg></span>
+                <div><h3>正在迁移音频缓存</h3><p>原目录会保留到全部文件校验完成。</p></div>
+              </div>
+            </div>
+            <div class="dlg-body">
+              <div class="progress-block">
+                <div class="progress-meta"><strong>42%</strong><span>正在复制音频文件…</span></div>
+                <div class="progress-track"><i></i></div>
+              </div>
+              <div class="path-card">
+                <div class="route">
+                  <div class="route-row"><span class="tag">从</span><svg class="ico"><use href="#i-folder"/></svg><span>%LOCALAPPDATA%\MusicPlayer\Audio</span></div>
+                  <div class="route-arrow"><svg class="ico"><use href="#i-arrow"/></svg></div>
+                  <div class="route-row target"><span class="tag">到</span><svg class="ico"><use href="#i-folder"/></svg><span>D:\CitlaCache\Citla Music Audio-8f3c2d1a</span></div>
+                </div>
+              </div>
+              <div class="info-line"><svg class="ico"><use href="#i-info"/></svg><span>迁移期间请勿关闭播放器。单个文件完整校验通过后才发布，失败会保留原目录。</span></div>
+              <div class="flow-note"><span class="step now">复制音频</span><svg class="ico"><use href="#i-arrow"/></svg><span class="step">校验完整性</span><svg class="ico"><use href="#i-arrow"/></svg><span class="step">切换缓存索引</span></div>
+            </div>
+            <div class="dlg-foot"><span class="foot-note">完成前无法取消；断电或磁盘断开会在下次启动重试或回退</span><button class="btn" disabled>取消</button></div>
+          </div>
+        </div>
+
+        <!-- D -->
+        <div class="state-wrap">
+          <div class="state-label"><span class="idx">D</span>迁移失败 · 已回退原目录<span class="tag">无文件删除</span></div>
+          <div class="dialog">
+            <div class="dlg-head">
+              <div><div class="eyebrow">Cache migration</div><h3>迁移未完成</h3></div>
+              <button class="icon-btn sm" title="关闭" aria-label="关闭"><svg class="ico sm"><use href="#i-x"/></svg></button>
+            </div>
+            <div class="dlg-body">
+              <div class="error-box"><svg class="ico"><use href="#i-alert"/></svg><div><b>仍使用原目录，没有音频文件被删除</b><span>目标位置不可写或空间不足。迁移在写入前停止，缓存索引保持原样。</span></div></div>
+              <div class="path-card">
+                <div class="path-top"><span class="path-label">当前使用 · 原目录</span><span class="path-tag">已保留</span></div>
+                <div class="path-value"><svg class="ico"><use href="#i-folder"/></svg><span>%LOCALAPPDATA%\MusicPlayer\Audio</span></div>
+                <div class="path-note">下次启动不会再次自动迁移。重新选择位置或继续使用原目录。</div>
+              </div>
+              <div class="settings-actions">
+                <button class="btn primary"><svg class="ico sm"><use href="#i-folder"/></svg>重新选择位置</button>
+                <button class="btn">继续使用原目录</button>
+                <button class="link-btn">查看详情</button>
+              </div>
+              <div class="info-line danger"><svg class="ico"><use href="#i-alert"/></svg><span>若缓存盘已断开，请先重新连接磁盘，再打开播放器；数据库始终固定在 %LOCALAPPDATA%\MusicPlayer。</span></div>
+              <div class="policy-row">
+                <span><svg class="ico"><use href="#i-check"/></svg>原目录可播放</span>
+                <span><svg class="ico"><use href="#i-check"/></svg>索引未改动</span>
+                <span><svg class="ico"><use href="#i-check"/></svg>不会自动重试</span>
+              </div>
+            </div>
+            <div class="dlg-foot"><span class="foot-note">原目录可继续播放与缓存</span><button class="btn primary">关闭</button></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes two">
+      <div class="note"><b>迁移不是设置页里的进度条</b><span>设置页只负责「计划」。真正的复制发生在下次启动，因此 B 用“原目录 → 将迁移”双向路径，C 用独立启动态展示进度，D 明确回退到原目录。</span></div>
+      <div class="note"><b>措辞与现有数据一致</b><span>沿用“只移动音频文件”“彻底退出后再打开”“原目录保留”等现有文案；路径、目录命名与磁盘校验规则来自当前实现。</span></div>
+    </div>
+  </section>
+
+  <!-- 04 FLOATING -->
+  <section class="board-section" id="board-04" data-board="04">
+    <div class="sec-head">
+      <span class="sec-num">04</span>
+      <h2>悬浮窗 · 完整与四边收起</h2>
+      <p>同一套冷紫色彩；展开 380 × 152，收起把手保持 18 × 56</p>
+    </div>
+    <div class="float-board" data-board="04">
+      <div class="float-stage">
+        <div class="wallpaper-facet"></div><div class="wallpaper-line"></div>
+        <div class="ghost-window">
+          <div class="ghost-bar"><i></i><i></i><i></i><span>主窗口 · 已隐藏</span></div>
+          <div class="ghost-body">
+            <div class="ghost-side"><i style="width:52%"></i><i class="active"></i><i></i><i style="width:68%"></i><i style="width:76%"></i><i></i></div>
+            <div class="ghost-content"><div class="ghost-title"></div><div class="ghost-row"><i></i><span class="a"></span></div><div class="ghost-row"><i></i><span class="b"></span></div><div class="ghost-row"><i></i><span class="c"></span></div><div class="ghost-row"><i></i><span class="b"></span></div><div class="ghost-row"><i></i><span class="a"></span></div></div>
+          </div>
+        </div>
+        <div class="ghost-label"><i></i>主窗口仍在后台播放，悬浮窗沿用同一播放会话</div>
+        <button class="handle vertical" style="position:absolute;left:0;top:50%;margin-top:-28px;border-radius:0 7px 7px 0;border-left:0" title="展开悬浮播放器"><span class="grip"></span></button>
+
+        <div class="float-window">
+          <div class="fw-sky" aria-hidden="true">
+            <svg viewBox="0 0 170 54" width="170" height="54">
+              <g fill="none" stroke="#C9B2FF"><circle cx="150" cy="0" r="42" opacity=".12"/><path d="M10 48C52 18 108 9 170 18" opacity=".12"/></g>
+              <g fill="#F5F1FF"><circle cx="116" cy="14" r="1" opacity=".55"/><circle cx="138" cy="31" r=".8" opacity=".4"/><circle cx="95" cy="9" r=".7" opacity=".5"/><circle cx="154" cy="38" r=".9" opacity=".35"/></g>
+              <path d="M126 23l1.4 4 4 1.4-4 1.4-1.4 4-1.4-4-4-1.4 4-1.4Z" fill="#C9B2FF" opacity=".65"/>
+            </svg>
+          </div>
+          <div class="fw-top">
+            <span class="drag-grip" title="拖动悬浮窗"><i></i><i></i></span>
+            <div class="fw-cover" aria-hidden="true"></div>
+            <div class="fw-meta"><div class="fw-kicker">Citla · 正在播放</div><div class="fw-title">茜色极光</div><div class="fw-sub">深夜星轨 · 第 4 首</div></div>
+            <div class="fw-actions">
+              <button class="mini-btn" title="返回主窗口"><svg class="ico"><use href="#i-return"/></svg>主窗口</button>
+              <button class="mini-btn exit" title="退出播放器"><svg class="ico"><use href="#i-exit"/></svg>退出</button>
+            </div>
+          </div>
+          <div class="fw-progress"><span class="fw-time">1:42</span><div class="fw-track"><div class="fw-fill"></div></div><span class="fw-time">4:18</span></div>
+          <div class="fw-controls">
+            <button class="fw-control" title="上一首" aria-label="上一首"><svg class="ico"><use href="#i-prev"/></svg></button>
+            <button class="fw-play" title="暂停" aria-label="暂停"><svg class="ico"><use href="#i-pause"/></svg></button>
+            <button class="fw-control" title="下一首" aria-label="下一首"><svg class="ico"><use href="#i-next"/></svg></button>
+          </div>
+        </div>
+        <div class="float-caption"><span><i></i>拖动歌名区域贴边</span><span><i></i>移开 0.75 秒收起</span><span><i></i>把手外区域点击穿透</span></div>
+      </div>
+
+      <div class="edge-panel">
+        <div class="panel-kicker">Collapsed edges</div>
+        <div class="panel-title">四边收起 · 2× 细节</div>
+        <div class="edge-grid">
+          <div class="edge-cell left"><span class="edge-line"></span><button class="handle vertical zoom-v" title="展开悬浮播放器"><span class="grip"></span></button><span class="cell-label">左侧</span><span class="cell-zoom">2×</span></div>
+          <div class="edge-cell right"><span class="edge-line"></span><button class="handle vertical zoom-v" title="展开悬浮播放器"><span class="grip"></span></button><span class="cell-label">右侧</span><span class="cell-zoom">2×</span></div>
+          <div class="edge-cell top"><span class="edge-line"></span><button class="handle horizontal zoom-h" title="展开悬浮播放器"><span class="grip"></span></button><span class="cell-label">上方</span><span class="cell-zoom">2×</span></div>
+          <div class="edge-cell bottom"><span class="edge-line"></span><button class="handle horizontal zoom-h" title="展开悬浮播放器"><span class="grip"></span></button><span class="cell-label">下方</span><span class="cell-zoom">2×</span></div>
+        </div>
+      </div>
+
+      <div class="focus-strip">
+        <div class="focus-copy">
+          <div class="panel-kicker">Keyboard focus</div>
+          <h4>收起把手也能被键盘找到</h4>
+          <p>把手获得焦点时使用 2 px 冷紫描边 + 2 px 间距，不改变 18 × 56 的窗口命中区域。Enter 展开，Esc 收起已贴边的小窗。</p>
+          <div class="keys"><span class="key">Tab</span><span class="key">Enter</span><span class="key">Esc</span></div>
+        </div>
+        <div class="focus-specimens">
+          <div class="specimen"><span class="tooltip">展开悬浮播放器</span><span class="handle vertical focused" style="border-radius:0 7px 7px 0"><span class="grip"></span></span><span class="label">收起把手 · 焦点</span></div>
+          <div class="specimen"><button class="focus-play" aria-label="暂停"><svg class="ico"><use href="#i-pause"/></svg></button><span class="label">播放键 · 焦点</span></div>
+          <div class="specimen"><button class="mini-return" aria-label="返回主窗口"><svg class="ico"><use href="#i-return"/></svg>主窗口</button><span class="label">展开后首个焦点 · 返回主窗口</span></div>
+        </div>
+      </div>
+    </div>
+    <div class="notes">
+      <div class="note"><b>完整状态</b><span>顶部保留拖拽把手与主窗口 / 退出；曲名、已播 / 总时长、进度和三个传输键在同一视线内。</span></div>
+      <div class="note"><b>四边收起</b><span>左右为 18 × 56 竖向把手，上下为 56 × 18 横向把手；冷紫 2 px 贴边线标记当前方向。</span></div>
+      <div class="note"><b>不扩大命中区</b><span>视觉尺寸与现有 FloatingDock 对齐；焦点环向外绘制，不改变窗口边界，也不遮挡下方窗口的点击。</span></div>
+    </div>
+  </section>
+
+  <!-- 05 STATES -->
+  <section class="board-section" id="board-05" data-board="05">
+    <div class="sec-head">
+      <span class="sec-num">05</span>
+      <h2>状态图鉴 · 空、无匹配与焦点</h2>
+      <p>空状态使用星空；无匹配保持安静；焦点只属于键盘</p>
+    </div>
+    <div class="states-board" data-board="05">
+      <!-- EMPTY -->
+      <div class="state-card">
+        <div class="state-card-head"><span class="num">A</span><h3>空歌单</h3><span class="tag">0 首 · 可行动</span></div>
+        <div class="state-content">
+          <div class="mini-page-head"><div><div class="mini-crumb">我的歌单 / 凌晨电台</div><div class="mini-title">凌晨电台<span>0 首</span></div></div><button class="mini-btn2"><svg class="ico"><use href="#i-trash"/></svg>删除歌单</button></div>
+          <div class="mini-tabs"><span class="mini-tab active"><svg class="ico"><use href="#i-list"/></svg>歌单曲目</span><span class="mini-tab"><svg class="ico"><use href="#i-search"/></svg>搜索结果</span><span class="mini-tab"><svg class="ico"><use href="#i-clock"/></svg>播放历史</span></div>
+          <div class="mini-toolbar"><div class="mini-search"><svg class="ico"><use href="#i-search"/></svg>搜索标题或 BV 号</div><button class="mini-btn2"><svg class="ico"><use href="#i-check"/></svg>批量选择</button><button class="mini-btn2 ghost"><svg class="ico"><use href="#i-import"/></svg>导入收藏夹</button></div>
+          <div class="mini-empty">
+            <svg class="empty-sky" viewBox="0 0 540 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+              <g fill="none" stroke="#C9B2FF"><circle cx="440" cy="30" r="92" opacity=".09"/><circle cx="440" cy="30" r="138" opacity=".05"/><path d="M80 224C190 130 340 118 540 160" opacity=".11"/><path d="M190 250C270 178 390 166 540 196" opacity=".07"/></g>
+              <g fill="#F5F1FF"><circle cx="130.2" cy="28.7" r="1.57" opacity=".36"/><circle cx="156.7" cy="38.4" r="1.45" opacity=".37"/><circle cx="377" cy="87.9" r="1.31" opacity=".25"/><circle cx="98" cy="138" r="1.11" opacity=".33"/><circle cx="175.7" cy="140.6" r="1.05" opacity=".5"/><circle cx="399" cy="177.6" r="1.12" opacity=".44"/><circle cx="433.3" cy="31.6" r=".78" opacity=".37"/><circle cx="514" cy="117.3" r="1.27" opacity=".49"/><circle cx="449.8" cy="198.1" r=".53" opacity=".64"/><circle cx="262.1" cy="33.8" r=".61" opacity=".46"/><circle cx="111.7" cy="114.9" r="1.36" opacity=".19"/><circle cx="281.5" cy="181.8" r="1.4" opacity=".44"/><circle cx="34.2" cy="21.2" r=".58" opacity=".61"/><circle cx="24.1" cy="186.3" r=".71" opacity=".47"/><circle cx="429.5" cy="217.1" r=".67" opacity=".56"/><circle cx="358.9" cy="60.4" r=".63" opacity=".28"/></g>
+              <path d="M472 62l2.6 7.4 7.4 2.6-7.4 2.6-2.6 7.4-2.6-7.4-7.4-2.6 7.4-2.6Z" fill="#C9B2FF" opacity=".55"/>
+              <path d="M83 78l1.5 4.2 4.2 1.5-4.2 1.5-1.5 4.2-1.5-4.2-4.2-1.5 4.2-1.5Z" fill="#F5F1FF" opacity=".4"/>
+            </svg>
+            <svg class="empty-glyph" viewBox="0 0 44 44" aria-hidden="true">
+              <path d="M22 3.5 38.5 12.3v19.4L22 40.5 5.5 31.7V12.3Z" fill="#1D172B" stroke="#4A3A64" stroke-width="1"/>
+              <path d="M22 3.5v37M5.5 12.3 22 20.5l16.5-8.2M5.5 31.7 22 21.8l16.5 9.9" fill="none" stroke="#6D578F" stroke-opacity=".45" stroke-width=".8"/>
+              <path d="M22 12.5l2 5.7 5.7 2-5.7 2-2 5.7-2-5.7-5.7-2 5.7-2Z" fill="#C9B2FF"/>
+            </svg>
+            <h3>这张歌单还没有曲目</h3>
+            <p>从搜索结果加入，或导入 B 站收藏夹。星轨已经准备好，只等第一首。</p>
+            <div class="empty-actions"><button class="mini-btn2 primary"><svg class="ico"><use href="#i-search"/></svg>去搜索</button><button class="mini-btn2 ghost"><svg class="ico"><use href="#i-import"/></svg>导入收藏夹</button></div>
+          </div>
+          <div class="empty-foot">每页 <b>50</b> 条 · 共 <b>0</b> 条</div>
+        </div>
+      </div>
+
+      <!-- NO MATCH -->
+      <div class="state-card">
+        <div class="state-card-head"><span class="num">B</span><h3>无匹配</h3><span class="tag">筛选有结果时才有列表</span></div>
+        <div class="state-content">
+          <div class="mini-page-head"><div><div class="mini-crumb">我的歌单 / 深夜星轨</div><div class="mini-title">深夜星轨<span>128 首</span></div></div><span class="mini-btn2 ghost">批量选择</span></div>
+          <div class="mini-tabs"><span class="mini-tab active"><svg class="ico"><use href="#i-list"/></svg>歌单曲目</span><span class="mini-tab"><svg class="ico"><use href="#i-search"/></svg>搜索结果</span><span class="mini-tab"><svg class="ico"><use href="#i-clock"/></svg>播放历史</span></div>
+          <div class="mini-toolbar"><div class="mini-search"><svg class="ico"><use href="#i-search"/></svg><span class="q">极光</span><span class="clear">清空</span></div><button class="mini-btn2"><svg class="ico"><use href="#i-check"/></svg>批量选择</button></div>
+          <div class="mini-empty" style="background:radial-gradient(ellipse at 50% 42%,rgba(201,178,255,.025),transparent 60%)">
+            <div style="position:relative;z-index:2;width:38px;height:38px;border-radius:50%;border:1px solid #4A3C61;background:#1B1628;display:grid;place-items:center;margin-bottom:11px;color:#A798BC"><svg class="ico" style="width:17px;height:17px"><use href="#i-search"/></svg></div>
+            <h3>没有匹配「极光」的曲目</h3>
+            <p>换一个更短的标题，或清空筛选查看整张歌单。搜索会匹配标题与 BV 号，并覆盖所有页。</p>
+            <div class="empty-actions"><button class="mini-btn2 primary">清空筛选</button><button class="mini-btn2 ghost">去搜索视频</button></div>
+          </div>
+          <div class="empty-foot">每页 <b>50</b> 条 · 共 <b>0</b> 条</div>
+        </div>
+      </div>
+
+      <!-- FOCUS LIST -->
+      <div class="state-card">
+        <div class="state-card-head"><span class="num">C</span><h3>键盘焦点 · 列表行</h3><span class="tag">焦点 ≠ 选中</span></div>
+        <div class="state-content">
+          <div class="focus-list-content">
+            <div class="focus-list-head"><span>歌单曲目 · 48 DIP / 行</span><span class="legend"><span><i class="focus"></i>焦点</span><span><i class="sel"></i>已选</span></span></div>
+            <div class="mini-row selected"><span class="num">01</span><span class="txt"><span class="t">夜航星</span><span class="s">BV1Cx4y1s7nD</span></span><span class="pill">已缓存</span></div>
+            <div class="mini-row focus"><span class="num">02</span><span class="txt"><span class="t">冷色回声</span><span class="s">BV1Qp4y1t7Ka</span></span><span class="pill download">缓存中</span></div>
+            <div class="mini-row"><span class="num">03</span><span class="txt"><span class="t">黑曜石切面</span><span class="s">BV1nz4y1d7Se</span></span><span class="pill">已缓存</span></div>
+            <div class="mini-row"><span class="num">04</span><span class="txt"><span class="t">茜色极光</span><span class="s">BV1kw4y1c7Yu</span></span><span class="pill">已缓存</span></div>
+            <div class="mini-row"><span class="num">05</span><span class="txt"><span class="t">月落之后</span><span class="s">BV1Zs4y1r7Gm</span></span><span class="pill">已缓存</span></div>
+            <div class="focus-note"><svg class="ico"><use href="#i-info"/></svg><span>方向键移动焦点，Enter / 双击播放。焦点环为 2 px 冷紫 + 2 px 间距；选中态使用底色与勾选，不靠颜色单独传达。</span></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- FOCUS CONTROLS -->
+      <div class="state-card">
+        <div class="state-card-head"><span class="num">D</span><h3>键盘焦点 · 控件与底栏</h3><span class="tag">同一套焦点环</span></div>
+        <div class="state-content">
+          <div class="focus-specimens2">
+            <div class="specimen-box"><div class="search-demo"><svg class="ico"><use href="#i-search"/></svg><span>搜索标题或 BV 号</span><span style="width:1px;height:13px;background:var(--accent);margin-left:auto"></span></div><span class="name">搜索框 · focus-within</span></div>
+            <div class="specimen-box"><button class="btn-demo">批量选择</button><span class="name">按钮 · 2 px 外圈</span></div>
+            <div class="specimen-box"><div class="seek-demo"><i></i><b></b></div><span class="name">进度条 · 方向键微调</span></div>
+            <div class="specimen-box"><button class="handle vertical focused handle-demo" style="border-radius:0 7px 7px 0"><span class="grip"></span></button><span class="name">悬浮把手 · Enter 展开</span></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="notes two">
+      <div class="note"><b>空 ≠ 无匹配</b><span>空歌单给出“去搜索 / 导入收藏夹”两条出路，并允许星空作为情绪背景；无匹配不铺星空，只解释筛选并给出“清空筛选”，避免把搜索失败误读为空歌单。</span></div>
+      <div class="note"><b>焦点始终可见</b><span>焦点环统一 2 px #C9B2FF + 2 px 间距，可跨列表、按钮、滑块和悬浮把手；Tab 顺序遵循“歌单 → 搜索 → 批量操作 → 列表 → 分页 → 底栏”。</span></div>
+    </div>
+  </section>
+
+  <footer class="atlas-footer">
+    <span>Citla · 曜夜 / Obsidian Nocturne · Design draft</span>
+    <span>仅新增设计文件；src 下播放器逻辑未改动</span>
+  </footer>
+</main>
+
+<script>
+  (function () {
+    var capture = new URLSearchParams(location.search).get('capture');
+    if (!capture) return;
+    document.documentElement.classList.add('capture');
+    document.body.classList.add('capture');
+    document.querySelectorAll('.board-section').forEach(function (section) {
+      if (section.getAttribute('data-board') !== capture) section.remove();
+    });
+  })();
+</script>
+</body>
+</html>

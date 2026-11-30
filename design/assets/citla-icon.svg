@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#2E2445"/>
+      <stop offset=".55" stop-color="#1B1528"/>
+      <stop offset="1" stop-color="#13111C"/>
+    </linearGradient>
+    <linearGradient id="gem" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#4C3C6E"/>
+      <stop offset=".48" stop-color="#2A2040"/>
+      <stop offset="1" stop-color="#16111F"/>
+    </linearGradient>
+    <linearGradient id="star" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F5EEFF"/>
+      <stop offset=".55" stop-color="#D7C5FF"/>
+      <stop offset="1" stop-color="#B99CF4"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="50%" cy="50%" r="50%">
+      <stop offset="0" stop-color="#C9B2FF" stop-opacity=".24"/>
+      <stop offset="1" stop-color="#C9B2FF" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+  <rect x="8" y="8" width="496" height="496" rx="112" fill="url(#tile)" stroke="#3F3157" stroke-width="4"/>
+  <rect x="19" y="19" width="474" height="474" rx="101" fill="none" stroke="#C9B2FF" stroke-opacity=".10" stroke-width="2"/>
+  <path d="M56 220 250 27h218L282 220Z" fill="#C9B2FF" fill-opacity=".055"/>
+  <path d="M56 220 282 220 114 337Z" fill="#F5F1FF" fill-opacity=".025"/>
+  <path d="M256 100 398 179v158L256 416 114 337V179Z" fill="url(#gem)" stroke="#6B568E" stroke-width="4"/>
+  <path d="M256 100v316M114 179l142 57 142-57M114 337l142-60 142 60" fill="none" stroke="#9A82BE" stroke-opacity=".30" stroke-width="2.5"/>
+  <path d="M256 100 114 179l142 57Z" fill="#C9B2FF" fill-opacity=".06"/>
+  <path d="M398 337 256 277l142-98Z" fill="#05040A" fill-opacity=".16"/>
+  <circle cx="256" cy="242" r="122" fill="url(#glow)"/>
+  <path d="M256 146l22 74 74 22-74 22-22 74-22-74-74-22 74-22Z" fill="url(#star)"/>
+  <circle cx="256" cy="242" r="9" fill="#FFFFFF" fill-opacity=".92"/>
+  <path d="M360 352l6 18 18 6-18 6-6 18-6-18-18-6 18-6Z" fill="#C9B2FF" fill-opacity=".78"/>
+  <path d="M134 352l3 9 9 3-9 3-3 9-3-9-9-3 9-3Z" fill="#F5F1FF" fill-opacity=".42"/>
+</svg>

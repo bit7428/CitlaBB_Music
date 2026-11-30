@@ -17,15 +17,15 @@ OutputBaseFilename=MusicPlayer-Setup
 Compression=lzma2/normal
 SolidCompression=yes
 WizardStyle=modern
-UninstallDisplayIcon={app}\MusicPlayer.Desktop.exe
+UninstallDisplayIcon={app}\Citla.ico
 CloseApplications=yes
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs; Excludes: "*.pdb,*.lib"
 
 [Icons]
-Name: "{group}\Citla 音乐播放器"; Filename: "{app}\MusicPlayer.Desktop.exe"
-Name: "{userdesktop}\Citla 音乐播放器"; Filename: "{app}\MusicPlayer.Desktop.exe"; Tasks: desktopicon
+Name: "{group}\Citla 音乐播放器"; Filename: "{app}\MusicPlayer.Desktop.exe"; IconFilename: "{app}\Citla.ico"; IconIndex: 0
+Name: "{userdesktop}\Citla 音乐播放器"; Filename: "{app}\MusicPlayer.Desktop.exe"; IconFilename: "{app}\Citla.ico"; IconIndex: 0; Tasks: desktopicon
 
 [Tasks]
 Name: "desktopicon"; Description: "在桌面创建播放器快捷方式"; Flags: unchecked
