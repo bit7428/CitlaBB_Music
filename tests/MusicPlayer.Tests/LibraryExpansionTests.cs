@@ -54,6 +54,23 @@ public sealed class LibraryExpansionTests : IDisposable
     }
 
     [Fact]
+    public async Task History_pages_keep_event_order_and_clamp_after_deleting_the_last_page()
+    {
+        var db = Store;
+        await db.InitializeAsync(default);
+        for (int i = 1; i <= 51; i++) await db.RecordAsync(Item(i), clock.GetUtcNow(), default);
+        var first = await db.ReadHistoryPageAsync(1, default);
+        Assert.Equal((1, 2, 51), (first.Number, first.Pages, first.Total));
+        Assert.Equal(Enumerable.Range(2, 50).Reverse().Select(i => Item(i).Track), first.Items.Select(i => i.Item.Track));
+        var last = await db.ReadHistoryPageAsync(2, default);
+        var oldest = Assert.Single(last.Items);
+        Assert.Equal(Item(1).Track, oldest.Item.Track);
+        await db.DeleteHistoryAsync([oldest.Id], default);
+        var clamped = await db.ReadHistoryPageAsync(2, default);
+        Assert.Equal((1, 1, 50), (clamped.Number, clamped.Pages, clamped.Total));
+    }
+
+    [Fact]
     public async Task Cross_account_cache_reuses_one_file_only_after_each_account_obtains_a_grant()
     {
         var db = await WithAccounts();
