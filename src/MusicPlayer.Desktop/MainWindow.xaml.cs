@@ -61,14 +61,10 @@ public partial class MainWindow : Window
     private void ShowFloating()
     {
         if (exiting) return;
-        if (floating is null)
-        {
-            floating = new FloatingWindow(model, RestoreMain, ExitPlayer, Run);
-            var workArea = SystemParameters.WorkArea;
-            floating.Left = Math.Max(workArea.Left, workArea.Right - floating.Width - 22);
-            floating.Top = Math.Max(workArea.Top, workArea.Bottom - floating.Height - 22);
-        }
+        bool firstShow = floating is null;
+        floating ??= new FloatingWindow(model, RestoreMain, ExitPlayer, Run);
         floating.Show();
+        if (firstShow) floating.PlaceNear(this);
         if (floating.WindowState == WindowState.Minimized) floating.WindowState = WindowState.Normal;
         floating.Activate();
         Hide();
