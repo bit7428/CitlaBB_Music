@@ -18,9 +18,14 @@ public partial class FloatingWindow : Window
         this.restoreMain = restoreMain;
         this.exitPlayer = exitPlayer;
         this.run = run;
+        InitializeDocking();
     }
 
-    internal void PrepareExit() => exiting = true;
+    internal void PrepareExit()
+    {
+        exiting = true;
+        hoverTimer.Stop();
+    }
 
     protected override void OnClosing(CancelEventArgs e)
     {

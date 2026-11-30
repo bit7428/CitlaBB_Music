@@ -36,6 +36,7 @@ public class FloatingDockTests
         Assert.Null(FloatingDock.FromDrop(new(113, 180, 320, 120), Work, 12));
         Assert.Equal(ScreenEdge.Left, FloatingDock.FromDrop(new(112, 180, 320, 120), Work, 12)?.Edge);
         Assert.Equal(ScreenEdge.Top, FloatingDock.FromDrop(new(110, 52, 320, 120), Work, 12)?.Edge);
+        Assert.Equal(ScreenEdge.Top, FloatingDock.FromDrop(new(100, 50, 320, 120), Work, 12, ScreenEdge.Top)?.Edge);
         Assert.Equal(ScreenEdge.Right, FloatingDock.FromDrop(new(799, 260, 320, 120), Work, 12)?.Edge);
     }
 
