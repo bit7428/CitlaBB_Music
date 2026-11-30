@@ -25,8 +25,25 @@ public partial class MainWindow
         finally { button.IsEnabled = true; }
     });
 
-    private void SelectLibraryRows(object sender, RoutedEventArgs e) => LibraryRows.SelectAll();
-    private void SelectHistoryRows(object sender, RoutedEventArgs e) => HistoryRows.SelectAll();
+    private void ToggleBatchSelection(object sender, RoutedEventArgs e)
+    {
+        if (sender is not Button { Tag: ListBox list } button) return;
+        bool selecting = list.SelectionMode == SelectionMode.Extended;
+        list.SelectionMode = selecting ? SelectionMode.Multiple : SelectionMode.Extended;
+        button.Content = selecting ? "完成选择" : "批量选择";
+        if (!selecting) list.UnselectAll();
+        else list.Focus();
+    }
+
+    private void SelectPageRows(object sender, RoutedEventArgs e)
+    {
+        if (sender is Button { Tag: ListBox list }) list.SelectAll();
+    }
+
+    private void PreviousLibraryPage(object sender, RoutedEventArgs e) => model.ShowLibraryPage(model.LibraryPage.Number - 1);
+    private void NextLibraryPage(object sender, RoutedEventArgs e) => model.ShowLibraryPage(model.LibraryPage.Number + 1);
+    private void PreviousHistoryPage(object sender, RoutedEventArgs e) => Run(() => model.MoveHistoryPageAsync(-1));
+    private void NextHistoryPage(object sender, RoutedEventArgs e) => Run(() => model.MoveHistoryPageAsync(1));
 
     private static List<T> InDisplayOrder<T>(ListBox list)
     {
@@ -39,6 +56,8 @@ public partial class MainWindow
 
     private void CopyHistoryRows(object sender, RoutedEventArgs e) =>
         CopyItems(InDisplayOrder<HistoryEntry>(HistoryRows).Select(r => r.Item).ToList());
+    private void CopySearchRows(object sender, RoutedEventArgs e) =>
+        CopyItems(InDisplayOrder<SearchHit>(SearchRows).Select(r => new PlaylistItem(new(r.Bvid), r.Title)).ToList());
 
     private void CopyItems(IReadOnlyList<PlaylistItem> items)
     {

@@ -186,6 +186,7 @@ public partial class FloatingWindow
     protected override void OnPreviewKeyDown(KeyEventArgs e)
     {
         base.OnPreviewKeyDown(e);
+        if (MediaKeys.HandleBracket(e, model, run)) return;
         if (dock is null) return;
         usingKeyboard = true;
         hoverTimer.Stop();

@@ -22,6 +22,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
 
     $required = 'MusicPlayer.Desktop.exe','coreclr.dll','PresentationFramework.dll','e_sqlite3.dll',
+        'Microsoft.Windows.SDK.NET.dll','WinRT.Runtime.dll',
         'libvlc\win-x64\libvlc.dll','libvlc\win-x64\plugins\codec\libavcodec_plugin.dll'
     foreach ($item in $required) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $item))) { throw "Missing file: $item" }

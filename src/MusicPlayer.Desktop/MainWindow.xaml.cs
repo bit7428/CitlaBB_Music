@@ -12,21 +12,35 @@ public partial class MainWindow : Window
     private readonly PlayerViewModel model;
     private readonly IBilibiliGateway gateway;
     private readonly IPlayerPreferences preferences;
+    private readonly ICacheLocationSettings cacheLocations;
     private readonly TrayController tray;
+    private SystemMediaPanel? mediaPanel;
     private FloatingWindow? floating;
     private bool closePending;
     private bool settingsPending;
     private bool exiting;
     private bool selectingAccount;
 
-    public MainWindow(PlayerViewModel model, IBilibiliGateway gateway, IPlayerPreferences preferences)
+    public MainWindow(PlayerViewModel model, IBilibiliGateway gateway, IPlayerPreferences preferences, ICacheLocationSettings cacheLocations)
     {
         this.model = model;
         this.gateway = gateway;
         this.preferences = preferences;
+        this.cacheLocations = cacheLocations;
         InitializeComponent();
         DataContext = model;
         tray = new TrayController(this, RestoreMain, ExitPlayer);
+    }
+
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        mediaPanel = SystemMediaPanel.TryAttach(new System.Windows.Interop.WindowInteropHelper(this).Handle, model, Dispatcher, Run);
+    }
+
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (!MediaKeys.HandleBracket(e, model, Run)) base.OnPreviewKeyDown(e);
     }
 
     protected override void OnClosing(CancelEventArgs e)
@@ -88,6 +102,7 @@ public partial class MainWindow : Window
 
     internal void PrepareExit()
     {
+        mediaPanel?.Dispose();
         tray.Dispose();
         exiting = true;
         floating?.PrepareExit();
@@ -101,10 +116,19 @@ public partial class MainWindow : Window
         {
             var current = await preferences.GetCloseBehaviorAsync(model.Closing);
             if (exiting || !IsVisible) return;
-            var dialog = new CloseOptionsWindow(current) { Owner = this };
+            var dialog = new CloseOptionsWindow(current, await cacheLocations.GetCacheLocationAsync(model.Closing)) { Owner = this };
             if (dialog.ShowDialog() != true || dialog.Choice is null) return;
+            var message = "已保存播放器设置。";
+            if (dialog.CacheMoveRequested)
+            {
+                try { await cacheLocations.ScheduleCacheMoveAsync(dialog.CacheFolder, model.Closing); }
+                catch (ArgumentException error) { model.Report(error.Message); return; }
+                var saved = await cacheLocations.GetCacheLocationAsync(model.Closing);
+                if (saved.Pending is not null) message = "重新打开播放器后迁移音频缓存。请从托盘或悬浮窗彻底退出后再打开。";
+            }
+            else if (dialog.CacheMoveCanceled) await cacheLocations.CancelCacheMoveAsync(model.Closing);
             await preferences.SetCloseBehaviorAsync(dialog.Choice.Action, model.Closing);
-            model.Report("已保存关闭窗口的偏好。");
+            model.Report(message);
         }
         finally { settingsPending = false; }
     });
@@ -203,7 +227,7 @@ public partial class MainWindow : Window
     }
     private void PlaySelected(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is TextBlock && ((ListBox)sender).SelectedItem is TrackRow row)
+        if (e.OriginalSource is TextBlock && sender is ListBox { SelectionMode: SelectionMode.Extended, SelectedItem: TrackRow row })
             Run(() => model.PlayAsync(row));
     }
     private void CacheRow(object sender, RoutedEventArgs e)

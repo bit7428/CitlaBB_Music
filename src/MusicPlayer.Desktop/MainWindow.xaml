@@ -47,11 +47,18 @@
      <TabItem Header="歌单曲目" Padding="12,5">
       <DockPanel>
        <DockPanel DockPanel.Dock="Top" Margin="4,6,0,12"><Button DockPanel.Dock="Right" Content="删除歌单" Click="DeleteList" IsEnabled="{Binding CanDelete}"/><TextBlock Text="{Binding Current.Name}" VerticalAlignment="Center" FontSize="23" FontWeight="Bold" TextTrimming="CharacterEllipsis"/></DockPanel>
+       <DockPanel DockPanel.Dock="Top" Margin="4,0,4,6">
+        <TextBlock DockPanel.Dock="Left" Text="歌单内搜索" VerticalAlignment="Center" Margin="0,0,10,0"/>
+        <TextBox Text="{Binding LibraryQuery, UpdateSourceTrigger=PropertyChanged, Delay=250}" MaxLength="150" AutomationProperties.Name="歌单内搜索" ToolTip="按标题或 BV 号筛选整张歌单"/>
+       </DockPanel>
        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,0,0,6">
-        <Button Content="全选" Click="SelectLibraryRows"/><Button Content="加入歌单" Click="CopyLibraryRows"/><Button Content="批量移除" Click="RemoveLibraryRows"/>
+        <Button Content="批量选择" Tag="{Binding ElementName=LibraryRows}" Click="ToggleBatchSelection"/><Button Content="全选本页" Tag="{Binding ElementName=LibraryRows}" Click="SelectPageRows"/><Button Content="加入歌单" Click="CopyLibraryRows"/><Button Content="批量移除" Click="RemoveLibraryRows"/>
+       </StackPanel>
+       <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+        <Button Content="上一页" IsEnabled="{Binding LibraryPage.CanPrevious}" Click="PreviousLibraryPage"/><TextBlock Text="{Binding LibraryPage.Label}" VerticalAlignment="Center" Margin="10,0"/><Button Content="下一页" IsEnabled="{Binding LibraryPage.CanNext}" Click="NextLibraryPage"/>
        </StackPanel>
        <Grid>
-        <TextBlock Text="歌单里还没有歌曲" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Muted}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding Rows.Count}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
+        <TextBlock Text="没有符合条件的曲目" HorizontalAlignment="Center" VerticalAlignment="Center" Foreground="{StaticResource Muted}"><TextBlock.Style><Style TargetType="TextBlock"><Setter Property="Visibility" Value="Collapsed"/><Style.Triggers><DataTrigger Binding="{Binding LibraryPage.Total}" Value="0"><Setter Property="Visibility" Value="Visible"/></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
         <ListBox x:Name="LibraryRows" SelectionMode="Extended" ItemsSource="{Binding Rows}" MouseDoubleClick="PlaySelected" AutomationProperties.Name="歌单曲目">
          <ListBox.ItemTemplate><DataTemplate><Border Padding="0,6" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"><DockPanel>
           <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Content="播放" Click="PlayRow"/><Button Click="CacheRow"><Button.Style><Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}"><Setter Property="Content" Value="缓存"/><Style.Triggers><DataTrigger Binding="{Binding Cached}" Value="True"><Setter Property="Content" Value="清除缓存"/></DataTrigger></Style.Triggers></Style></Button.Style></Button><Button Content="移除" Click="RemoveRow"/></StackPanel>
@@ -63,8 +70,11 @@
      </TabItem>
      <TabItem Header="搜索结果" Padding="12,5">
       <DockPanel>
+       <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,4,0,8">
+        <Button Content="批量选择" Tag="{Binding ElementName=SearchRows}" Click="ToggleBatchSelection"/><Button Content="全选本页" Tag="{Binding ElementName=SearchRows}" Click="SelectPageRows"/><Button Content="加入歌单" Click="CopySearchRows"/>
+       </StackPanel>
        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0"><Button Content="上一页" IsEnabled="{Binding CanPreviousPage}" Click="PrevPage"/><TextBlock Text="{Binding PageLabel}" VerticalAlignment="Center" Margin="10,0"/><Button Content="下一页" IsEnabled="{Binding CanNextPage}" Click="NextPage"/></StackPanel>
-       <ListBox ItemsSource="{Binding Hits}" AutomationProperties.Name="视频搜索结果"><ListBox.ItemTemplate><DataTemplate>
+       <ListBox x:Name="SearchRows" SelectionMode="Extended" ItemsSource="{Binding Hits}" AutomationProperties.Name="视频搜索结果"><ListBox.ItemTemplate><DataTemplate>
         <Border Padding="0,7" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"><DockPanel>
          <StackPanel DockPanel.Dock="Right" Orientation="Horizontal"><Button Content="试听" Click="Preview"/><Button Content="加入歌单" Click="AddToList"/></StackPanel>
          <TextBlock Text="{Binding Title}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding Title}"/>
@@ -75,9 +85,12 @@
      <TabItem Header="播放历史" Padding="12,5">
       <DockPanel>
        <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,4,0,8">
-        <Button Content="全选" Click="SelectHistoryRows"/><Button Content="加入歌单" Click="CopyHistoryRows"/><Button Content="删除记录" Click="DeleteHistoryRows"/>
+        <Button Content="批量选择" Tag="{Binding ElementName=HistoryRows}" Click="ToggleBatchSelection"/><Button Content="全选本页" Tag="{Binding ElementName=HistoryRows}" Click="SelectPageRows"/><Button Content="加入歌单" Click="CopyHistoryRows"/><Button Content="删除记录" Click="DeleteHistoryRows"/>
        </StackPanel>
-       <ListBox x:Name="HistoryRows" AutomationProperties.Name="播放历史" SelectionMode="Extended" ItemsSource="{Binding History}">
+       <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
+        <Button Content="上一页" IsEnabled="{Binding HistoryPage.CanPrevious}" Click="PreviousHistoryPage"/><TextBlock Text="{Binding HistoryPage.Label}" VerticalAlignment="Center" Margin="10,0"/><Button Content="下一页" IsEnabled="{Binding HistoryPage.CanNext}" Click="NextHistoryPage"/>
+       </StackPanel>
+       <ListBox x:Name="HistoryRows" AutomationProperties.Name="播放历史" SelectionMode="Extended" ItemsSource="{Binding HistoryPage.Items}">
         <ListBox.ItemTemplate><DataTemplate>
          <Border Padding="0,5" BorderBrush="{StaticResource Line}" BorderThickness="0,0,0,1"><DockPanel>
           <Button DockPanel.Dock="Right" Content="回放" Click="ReplayHistory"/>

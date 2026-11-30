@@ -16,6 +16,13 @@ public interface IHistoryRepository
 {
     Task RecordAsync(PlaylistItem item, DateTimeOffset startedAt, CancellationToken ct);
     Task<IReadOnlyList<HistoryEntry>> HistoryAsync(CancellationToken ct);
+    async Task<ListPage<HistoryEntry>> ReadHistoryPageAsync(int requested, CancellationToken ct)
+    {
+        var items = await HistoryAsync(ct).ConfigureAwait(false);
+        var page = ListPage<HistoryEntry>.Clamp(requested, items.Count);
+        const int size = ListPage<HistoryEntry>.Size;
+        return new(items.Skip((page - 1) * size).Take(size).ToArray(), page, items.Count);
+    }
     Task DeleteHistoryAsync(IReadOnlyList<long> ids, CancellationToken ct);
 }
 

@@ -13,6 +13,22 @@ public class PlaybackControllerTests
     private static AccountSession Account(long uid) => new(new(uid, $"用户{uid}", false), "");
 
     [Fact]
+    public async Task Explicit_media_play_and_pause_commands_are_idempotent()
+    {
+        var player = new Player();
+        using var controller = new PlaybackController(new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([Audio])),
+            new Cache(), player, new History());
+        controller.SetAccount(Account(42));
+        await controller.PreviewAsync(A);
+        await controller.SetPausedAsync(false);
+        await controller.SetPausedAsync(true);
+        await controller.SetPausedAsync(true);
+        await controller.SetPausedAsync(false);
+        await controller.SetPausedAsync(false);
+        Assert.Equal(new[] { true, false }, player.Pauses);
+    }
+
+    [Fact]
     public async Task Late_resolution_cannot_replace_new_preview_and_preview_ends_once()
     {
         var blocked = new TaskCompletionSource<IReadOnlyList<AudioSource>>(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -332,7 +348,8 @@ public class PlaybackControllerTests
             if (OpeningFails) throw new IOException("测试地址过期");
             return Task.CompletedTask;
         }
-        public void Pause(bool paused) { }
+        public ConcurrentQueue<bool> Pauses { get; } = new();
+        public void Pause(bool paused) => Pauses.Enqueue(paused);
         public void Stop() => Interlocked.Increment(ref Stops);
         public void End(bool error) => Finished?.Invoke(Opened.Last().id, error);
     }

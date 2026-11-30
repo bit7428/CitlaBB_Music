@@ -6,7 +6,9 @@ namespace MusicPlayer.Infrastructure;
 
 public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionStore, IAudioCacheStore, IHistoryRepository
 {
-    private readonly string cacheRoot;
+    private readonly string dataRoot;
+    private readonly string defaultCacheRoot;
+    private string cacheRoot;
     private readonly string connectionString;
     // SQLite operations and the matching in-memory lease transitions share this lock.
     // HTTP downloads run outside it so a slow download never holds up playlist edits.
@@ -18,7 +20,8 @@ public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionSto
     {
         this.clock = clock ?? TimeProvider.System;
         root = Path.GetFullPath(root);
-        cacheRoot = Path.Combine(root, "Audio");
+        dataRoot = root;
+        cacheRoot = defaultCacheRoot = Path.Combine(root, "Audio");
         connectionString = new SqliteConnectionStringBuilder
         {
             DataSource = Path.Combine(root, "music.db"),
@@ -65,7 +68,7 @@ public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionSto
 
     public async Task InitializeAsync(CancellationToken ct)
     {
-        await Task.Run(() => Directory.CreateDirectory(cacheRoot), ct).ConfigureAwait(false);
+        await Task.Run(() => Directory.CreateDirectory(dataRoot), ct).ConfigureAwait(false);
         await Work(db =>
         {
             using var tx = db.BeginTransaction();
@@ -82,6 +85,7 @@ public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionSto
             Execute(db, tx, "INSERT INTO Playlists(Id,Name,IsDefault) VALUES($p0,'默认歌单',1) ON CONFLICT(Id) DO NOTHING",
                 Playlist.DefaultId.ToString());
             tx.Commit();
+            InitializeCacheLocation(db, ct);
             RepairCache(db);
             return true;
         }, ct).ConfigureAwait(false);
@@ -207,18 +211,30 @@ public sealed partial class LocalStore : IPlaylistRepository, IAccountSessionSto
     }, ct);
 
     public Task<IReadOnlyList<HistoryEntry>> HistoryAsync(CancellationToken ct) => Work<IReadOnlyList<HistoryEntry>>(db =>
+        ReadHistory(db, HistoryEntry.RetentionLimit, 0), ct);
+
+    public Task<ListPage<HistoryEntry>> ReadHistoryPageAsync(int requested, CancellationToken ct) =>
+        Work(db =>
+        {
+            var total = Convert.ToInt32(Scalar(db, null, "SELECT COUNT(*) FROM PlayHistory"));
+            var page = ListPage<HistoryEntry>.Clamp(requested, total);
+            const int size = ListPage<HistoryEntry>.Size;
+            return new ListPage<HistoryEntry>(ReadHistory(db, size, (page - 1) * size), page, total);
+        }, ct);
+
+    private static IReadOnlyList<HistoryEntry> ReadHistory(SqliteConnection db, int size, int offset)
     {
         using var cmd = Command(db, null, """
             SELECT h.Id,t.Bvid,t.Part,h.Title,h.StartedAt FROM PlayHistory h JOIN Tracks t ON t.Id=h.TrackId
-            ORDER BY h.Id DESC
-            """);
+            ORDER BY h.Id DESC LIMIT $p0 OFFSET $p1
+            """, size, offset);
         using var reader = cmd.ExecuteReader();
         var rows = new List<HistoryEntry>();
         while (reader.Read())
             rows.Add(new(reader.GetInt64(0), new(new(reader.GetString(1), reader.GetInt32(2)), reader.GetString(3)),
                 DateTimeOffset.FromUnixTimeMilliseconds(reader.GetInt64(4))));
         return rows;
-    }, ct);
+    }
 
     public Task DeleteHistoryAsync(IReadOnlyList<long> ids, CancellationToken ct) => Work(db =>
     {

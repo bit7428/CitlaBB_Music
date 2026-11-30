@@ -32,12 +32,19 @@ public partial class App : System.Windows.Application
             device = new VlcAudioPlayer();
             controller = new(gateway, storage, device, storage);
             model = new(storage, storage, storage, gateway, controller, Dispatcher, storage, storage, gateway);
-            var shell = new MainWindow(model, gateway, storage);
+            var shell = new MainWindow(model, gateway, storage, storage);
             MainWindow = shell;
             await model.InitializeAsync();
+            if ((await storage.GetCacheLocationAsync(lifetime.Token)).MoveFailed)
+                model.Report("音频缓存迁移失败，播放器仍使用原目录。请在设置中重新选择位置。");
             shell.Show();
             System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += ConnectivityChanged;
             maintenance = MaintainAsync(storage, lifetime.Token);
+        }
+        catch (CacheLocationUnavailableException)
+        {
+            MessageBox.Show("音频缓存位置不可用。请检查缓存磁盘是否已连接并重新打开播放器。", "Citla 音乐播放器");
+            Shutdown(1);
         }
         catch
         {

@@ -43,7 +43,21 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private bool readingCache;
     private int cacheDirty;
     private int historyVersion;
-    public IReadOnlyList<HistoryEntry> History { get; private set; } = [];
+    private int requestedHistoryPage = 1;
+    public ListPage<HistoryEntry> HistoryPage { get; private set; } = new([], 1, 0);
+    public ListPage<PlaylistItem> LibraryPage { get; private set; } = new([], 1, 0);
+    public string LibraryQuery
+    {
+        get => libraryQuery;
+        set
+        {
+            if (libraryQuery == value) return;
+            libraryQuery = value;
+            Notify();
+            ShowLibraryPage(1);
+        }
+    }
+    private string libraryQuery = "";
     private readonly SearchCoordinator searches = new();
     private readonly CancellationTokenSource lifetime = new();
     private CancellationTokenSource accountScope = new();
@@ -101,6 +115,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public string PauseLabel { get; private set; } = "暂停";
     public bool HasTrack { get; private set; }
     public bool CanSkip { get; private set; }
+    public PlaybackStatus Playback { get; private set; } = new(null, false, false, "");
     public bool CachePaused => playback.Downloads.WritesPaused;
     public void ResumeDownloads()
     {
@@ -172,10 +187,18 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private async Task RefreshHistoryAsync()
     {
         var version = ++historyVersion;
-        var rows = await history.HistoryAsync(Closing);
+        var page = await history.ReadHistoryPageAsync(requestedHistoryPage, Closing);
         if (version != historyVersion) return;
-        History = rows;
-        Notify(nameof(History));
+        requestedHistoryPage = page.Number;
+        if (page.Number == HistoryPage.Number && page.Total == HistoryPage.Total && page.Items.SequenceEqual(HistoryPage.Items)) return;
+        HistoryPage = page;
+        Notify(nameof(HistoryPage));
+    }
+
+    public Task MoveHistoryPageAsync(int delta)
+    {
+        requestedHistoryPage = ListPage<HistoryEntry>.Clamp(requestedHistoryPage + delta, HistoryPage.Total);
+        return RefreshHistoryAsync();
     }
 
     private void CacheChanged()
@@ -269,12 +292,25 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     public void SelectPlaylist(Playlist? playlist)
     {
+        bool changed = Current?.Id != playlist?.Id;
         Current = playlist;
-        Rows = playlist?.Items.Select(t => new TrackRow(t)).ToList() ?? [];
-        foreach (var row in Rows) row.Update(cached.Contains(row.Item.Track), playback.Downloads.StateOf(row.Item.Track));
+        if (changed && libraryQuery.Length > 0)
+        {
+            libraryQuery = "";
+            Notify(nameof(LibraryQuery));
+        }
+        ShowLibraryPage(changed ? 1 : LibraryPage.Number);
         Notify(nameof(Current));
-        Notify(nameof(Rows));
         Notify(nameof(CanDelete));
+    }
+
+    public void ShowLibraryPage(int page)
+    {
+        LibraryPage = PlaylistPage.Read(Current?.Items ?? [], libraryQuery, page);
+        Rows = LibraryPage.Items.Select(t => new TrackRow(t)).ToArray();
+        foreach (var row in Rows) row.Update(cached.Contains(row.Item.Track), playback.Downloads.StateOf(row.Item.Track));
+        Notify(nameof(LibraryPage));
+        Notify(nameof(Rows));
     }
 
     private AccountSession RequireAccount() => Session ??
@@ -402,17 +438,20 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     public Task NextAsync() => playback.NextAsync();
     public Task PreviousAsync() => playback.PreviousAsync();
+    public Task SetPausedAsync(bool paused) => playback.SetPausedAsync(paused);
     public void Pause() => playback.PauseOrResume();
     public void Mode(PlaybackMode mode) => playback.ChangeMode(mode);
 
     private void OnPlayback(PlaybackStatus state) => ui.BeginInvoke(() =>
     {
         if (lifetime.IsCancellationRequested) return;
+        Playback = state;
         CurrentTitle = state.Item?.Title ?? "尚未播放";
         PauseLabel = state.IsPaused ? "继续" : "暂停";
         HasTrack = state.Item is not null;
         CanSkip = HasTrack && !state.IsPreview;
         Notify(nameof(CurrentTitle)); Notify(nameof(PauseLabel)); Notify(nameof(HasTrack)); Notify(nameof(CanSkip));
+        Notify(nameof(Playback));
         Report(state.Message);
     });
 
