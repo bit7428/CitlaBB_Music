@@ -23,10 +23,9 @@ public partial class FloatingWindow : Window
         this.run = run;
         InitializeDocking();
         progressTimer.Tick += (_, _) => RefreshProgress();
-        Loaded += (_, _) => { RefreshProgress(); progressTimer.Start(); };
-        IsVisibleChanged += (_, _) =>
+        PlayerPanel.IsVisibleChanged += (_, _) =>
         {
-            if (IsVisible) { RefreshProgress(); progressTimer.Start(); }
+            if (PlayerPanel.IsVisible) { RefreshProgress(); progressTimer.Start(); }
             else progressTimer.Stop();
         };
         Closed += (_, _) => progressTimer.Stop();
@@ -34,7 +33,7 @@ public partial class FloatingWindow : Window
 
     private void RefreshProgress()
     {
-        if (!IsVisible) return;
+        if (!PlayerPanel.IsVisible) return;
         var timeline = model.ReadTimeline();
         var duration = Math.Max(0, timeline.DurationMs);
         FloatingProgress.Value = duration > 0 ? Math.Clamp((double)timeline.PositionMs / duration, 0, 1) : 0;
@@ -46,6 +45,7 @@ public partial class FloatingWindow : Window
     {
         exiting = true;
         hoverTimer.Stop();
+        dragTimer.Stop();
         progressTimer.Stop();
     }
 
