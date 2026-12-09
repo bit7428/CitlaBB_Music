@@ -52,6 +52,19 @@ public class FloatingDockTests
     }
 
     [Fact]
+    public void Free_handle_stays_within_the_expanded_panel_and_respects_negative_monitor_origins()
+    {
+        var area = new Rectangle(-1280, -480, 1280, 900);
+        var anchor = new Point(-31, 389);
+        var knob = FloatingDock.FreeBounds(area, new(38, 38), anchor);
+        var expanded = FloatingDock.FreeBounds(area, new(380, 152), anchor);
+        Assert.Equal(new Rectangle(-50, 370, 38, 38), knob);
+        Assert.True(area.Contains(expanded));
+        Assert.True(expanded.Contains(knob));
+        Assert.Equal(new Rectangle(-1280, -480, 380, 152), FloatingDock.FreeBounds(area, new(380, 152), new(-2000, -800)));
+    }
+
+    [Fact]
     public void Overhanging_corner_and_smaller_work_area_keep_the_tab_reachable()
     {
         var dock = FloatingDock.FromDrop(new(85, 0, 320, 120), Work, 12)!;

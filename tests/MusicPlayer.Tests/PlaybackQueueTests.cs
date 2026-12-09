@@ -38,6 +38,20 @@ public class PlaybackQueueTests
     }
 
     [Fact]
+    public void Repeat_one_replays_natural_end_but_manual_navigation_and_removal_advance()
+    {
+        var queue = new PlaybackSession([A, B, C], B, PlaybackMode.RepeatOne);
+        Assert.Equal(B, queue.NextAfterTrackEnd());
+        Assert.Equal(C, queue.Next());
+        Assert.Equal(C, queue.NextAfterTrackEnd());
+        Assert.Equal(B, queue.Previous());
+        queue.UpdateMembers([A, C]);
+        Assert.Equal(C, queue.NextAfterTrackEnd());
+        queue.UpdateMembers([]);
+        Assert.Null(queue.NextAfterTrackEnd());
+    }
+
+    [Fact]
     public void Shuffle_visits_every_track_once_and_replays_forward_history()
     {
         var queue = new PlaybackSession([A, B, C], B, PlaybackMode.Shuffle, new Random(7));
