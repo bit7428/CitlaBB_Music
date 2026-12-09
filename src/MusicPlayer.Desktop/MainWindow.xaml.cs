@@ -181,10 +181,8 @@ public partial class MainWindow : Window
         if (exiting) return;
         bool firstShow = floating is null;
         floating ??= new FloatingWindow(model, RestoreMain, ExitPlayer, Run);
-        floating.Show();
         if (firstShow) floating.PlaceNear(this);
-        if (floating.WindowState == WindowState.Minimized) floating.WindowState = WindowState.Normal;
-        floating.Activate();
+        floating.Show();
         Hide();
     }
 

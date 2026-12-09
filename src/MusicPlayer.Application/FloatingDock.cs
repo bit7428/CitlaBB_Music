@@ -60,6 +60,15 @@ public sealed class FloatingDock
         return new(new Point(left, top), visible);
     }
 
+    public static Rectangle FreeBounds(Rectangle workArea, Size size, Point anchor)
+    {
+        if (workArea.Width <= 0 || workArea.Height <= 0) return Rectangle.Empty;
+        int width = Math.Clamp(size.Width, 1, workArea.Width);
+        int height = Math.Clamp(size.Height, 1, workArea.Height);
+        return new(Math.Clamp(anchor.X - width / 2, workArea.Left, workArea.Right - width),
+            Math.Clamp(anchor.Y - height / 2, workArea.Top, workArea.Bottom - height), width, height);
+    }
+
     private int Offset(int span, int size) =>
         Math.Clamp((int)Math.Round(centerFraction * span - size / 2d), 0, span - size);
 }

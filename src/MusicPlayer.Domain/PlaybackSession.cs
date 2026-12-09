@@ -1,6 +1,6 @@
 namespace MusicPlayer.Domain;
 
-public enum PlaybackMode { Forward, Reverse, Shuffle }
+public enum PlaybackMode { Forward, Reverse, Shuffle, RepeatOne }
 
 /// <summary>A round retains its original slots so removing the current member preserves its cursor.</summary>
 public sealed class PlaybackSession
@@ -74,6 +74,8 @@ public sealed class PlaybackSession
 
     public TrackRef? Next() => Move(forward: true);
     public TrackRef? Previous() => Move(forward: false);
+    public TrackRef? NextAfterTrackEnd() =>
+        Mode == PlaybackMode.RepeatOne && Current is { } current && available.Contains(current) ? current : Next();
 
     private TrackRef? Move(bool forward)
     {
@@ -93,7 +95,7 @@ public sealed class PlaybackSession
             historyIndex = history.Count - 1;
             return Current = next;
         }
-        int direction = Mode == PlaybackMode.Forward ? 1 : -1;
+        int direction = Mode == PlaybackMode.Reverse ? -1 : 1;
         return Current = StepInRound(forward ? direction : -direction);
     }
 

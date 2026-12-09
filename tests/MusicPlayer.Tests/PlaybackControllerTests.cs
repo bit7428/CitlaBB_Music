@@ -69,6 +69,48 @@ public class PlaybackControllerTests
     }
 
     [Fact]
+    public async Task Repeat_one_reopens_completed_playlist_track_and_records_each_start()
+    {
+        var player = new Player();
+        var history = new History();
+        var gateway = new Gateway((_, track) => Task.FromResult<IReadOnlyList<AudioSource>>(
+            [Audio with { Urls = [new($"https://example.com/{track.Bvid}")] }]));
+        using var controller = new PlaybackController(gateway, new Cache(), player, history);
+        controller.SetAccount(Account(1));
+        controller.ChangeMode(PlaybackMode.RepeatOne);
+        await controller.PlayAsync(new(Guid.NewGuid(), "歌曲", [A, B]), A.Track);
+        player.End(false);
+        await WaitUntil(() => history.Records.Count == 2);
+        Assert.Equal(new[] { A, A }, history.Records.ToArray());
+        Assert.Equal(2, player.Opened.Select(media => media.id).Distinct().Count());
+        await controller.NextAsync();
+        Assert.Equal(B, history.Records.Last());
+        await controller.PreviousAsync();
+        Assert.Equal(A, history.Records.Last());
+    }
+
+    [Fact]
+    public async Task Repeat_one_skips_an_unavailable_track_and_preserves_one_shot_preview()
+    {
+        var player = new Player();
+        var history = new History();
+        var gateway = new Gateway((_, track) => track == A.Track
+            ? throw new GatewayException(FailureKind.Unavailable, "视频不可用")
+            : Task.FromResult<IReadOnlyList<AudioSource>>([Audio]));
+        using var controller = new PlaybackController(gateway, new Cache(), player, history);
+        controller.SetAccount(Account(1));
+        controller.ChangeMode(PlaybackMode.RepeatOne);
+        await controller.PlayAsync(new(Guid.NewGuid(), "歌曲", [A, B]), A.Track);
+        Assert.Equal(B, Assert.Single(history.Records));
+        await controller.PreviewAsync(B);
+        var stopped = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        controller.Changed += state => { if (state.Item is null) stopped.TrySetResult(); };
+        player.End(false);
+        await stopped.Task.WaitAsync(TimeSpan.FromSeconds(3));
+        Assert.Equal(2, player.Opened.Count);
+    }
+
+    [Fact]
     public async Task Account_switch_preserves_active_media_and_uses_new_cache_namespace_on_next()
     {
         var gateway = new Gateway((_, _) => Task.FromResult<IReadOnlyList<AudioSource>>([Audio]));

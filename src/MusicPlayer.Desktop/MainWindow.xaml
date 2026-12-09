@@ -545,7 +545,7 @@
                 <Button Style="{StaticResource IconButton}" Width="30" Height="30" Tag="{StaticResource IconNext}" ToolTip="下一首" AutomationProperties.Name="下一首" Click="Next" IsEnabled="{Binding CanSkip}"/>
                 <Border Width="1" Height="17" Background="{StaticResource LineStrongBrush}" Margin="11,0,8,0"/>
                 <ComboBox x:Name="ModeBox" Width="108" Height="28" MinHeight="28" FontSize="10" AutomationProperties.Name="播放模式" SelectedIndex="0" SelectionChanged="ModeChanged">
-                  <ComboBoxItem>正序循环</ComboBoxItem><ComboBoxItem>反序循环</ComboBoxItem><ComboBoxItem>随机循环</ComboBoxItem>
+                  <ComboBoxItem>正序循环</ComboBoxItem><ComboBoxItem>反序循环</ComboBoxItem><ComboBoxItem>随机循环</ComboBoxItem><ComboBoxItem>单曲循环</ComboBoxItem>
                 </ComboBox>
               </StackPanel>
               <local:TransportSliders Grid.Row="1"/>
@@ -553,10 +553,7 @@
 
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
               <TextBlock Text="音量" FontSize="9" Foreground="{StaticResource Text4Brush}" VerticalAlignment="Center" Margin="0,0,6,0"/>
-              <Path Data="{StaticResource IconVolume}" Fill="{StaticResource Text3Brush}" Stretch="Uniform" Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0"/>
-              <Slider Width="78" Minimum="0" Maximum="100" TickFrequency="1" SmallChange="1" LargeChange="10" IsSnapToTickEnabled="True" IsMoveToPointEnabled="True"
-                      Value="{Binding Volume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" AutomationProperties.Name="播放器音量" ToolTip="播放器音量"/>
-              <TextBlock Text="{Binding Volume, StringFormat={}{0}%}" FontFamily="{StaticResource MonoFont}" FontSize="10" Foreground="#C2B3D7" Width="30" TextAlignment="Right" VerticalAlignment="Center" Margin="5,0,0,0"/>
+              <Control Template="{StaticResource PlayerVolume}"/>
             </StackPanel>
           </Grid>
         </Grid>

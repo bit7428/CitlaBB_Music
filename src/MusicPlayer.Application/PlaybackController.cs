@@ -155,10 +155,12 @@ public sealed class PlaybackController : IDisposable
                     Publish(new(item, false, queue is null, "正在解析音轨", IsOpening: true));
                 }
                 attempted.Add(item.Track);
+                bool finished = false;
                 try
                 {
                     occurrence ??= new(item);
                     if (!await PlayTrackAsync(op, owner, occurrence)) continue;
+                    finished = true;
                     attempted.Clear();
                     message = "";
                 }
@@ -176,7 +178,8 @@ public sealed class PlaybackController : IDisposable
                         break;
                     }
                     TrackRef? next;
-                    do { next = queue.Next(); } while (next is not null && attempted.Contains(next));
+                    if (finished) next = queue.NextAfterTrackEnd();
+                    else do { next = queue.Next(); } while (next is not null && attempted.Contains(next));
                     item = Find(next);
                     occurrence = null;
                 }

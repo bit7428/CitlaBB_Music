@@ -772,4 +772,15 @@
     <Setter Property="PanningMode" Value="VerticalOnly"/>
   </Style>
 
+  <ControlTemplate x:Key="PlayerVolume" TargetType="Control">
+    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+      <Path Data="{StaticResource IconVolume}" Fill="{StaticResource Text3Brush}" Stretch="Uniform"
+            Width="14" Height="14" VerticalAlignment="Center" Margin="0,0,6,0"/>
+      <Slider Width="78" Minimum="0" Maximum="100" TickFrequency="1" SmallChange="1" LargeChange="10"
+              IsSnapToTickEnabled="True" IsMoveToPointEnabled="True" AutomationProperties.Name="播放器音量" ToolTip="播放器音量"
+              Value="{Binding Volume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"/>
+      <TextBlock Text="{Binding Volume, StringFormat={}{0}%}" FontFamily="{StaticResource MonoFont}" FontSize="10"
+                 Foreground="#C2B3D7" Width="30" TextAlignment="Right" VerticalAlignment="Center" Margin="5,0,0,0"/>
+    </StackPanel>
+  </ControlTemplate>
 </ResourceDictionary>
