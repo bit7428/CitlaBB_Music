@@ -3,6 +3,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using MusicPlayer.Application;
 using MusicPlayer.Domain;
@@ -129,7 +130,7 @@ public partial class MainWindow : Window
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
-        var handle = new System.Windows.Interop.WindowInteropHelper(this).Handle;
+        var handle = new WindowInteropHelper(this).Handle;
         WindowFrameHelper.Apply(this);
         var dpi = VisualTreeHelper.GetDpi(this);
         var work = System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
@@ -181,7 +182,7 @@ public partial class MainWindow : Window
         if (exiting) return;
         bool firstShow = floating is null;
         floating ??= new FloatingWindow(model, RestoreMain, ExitPlayer, Run);
-        if (firstShow) floating.PlaceNear(this);
+        if (firstShow) floating.PlaceNear(new WindowInteropHelper(this).Handle);
         floating.Show();
         Hide();
     }
@@ -189,10 +190,10 @@ public partial class MainWindow : Window
     private void RestoreMain()
     {
         if (exiting) return;
+        floating?.Hide();
         Show();
         if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
         Activate();
-        floating?.Hide();
     }
 
     private void ExitPlayer()
@@ -207,7 +208,8 @@ public partial class MainWindow : Window
         mediaPanel?.Dispose();
         tray.Dispose();
         exiting = true;
-        floating?.PrepareExit();
+        floating?.Dispose();
+        floating = null;
     }
 
     private void OpenSettings(object sender, RoutedEventArgs e) => Run(async () =>
