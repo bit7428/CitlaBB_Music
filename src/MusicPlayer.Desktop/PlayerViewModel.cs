@@ -11,7 +11,8 @@ public sealed class TrackRow(PlaylistItem item) : INotifyPropertyChanged
     public PlaylistItem Item { get; } = item;
     public string Title => Item.Title;
     public bool Cached { get; private set; }
-    public string CacheLabel { get; private set; } = "待缓存";
+    public bool CacheStatusKnown { get; private set; }
+    public string CacheLabel { get; private set; } = "查询缓存中";
     public string CacheTone { get; private set; } = "wait";
     public bool IsCurrent { get; private set; }
     public int Number { get; private set; }
@@ -54,6 +55,14 @@ public sealed class TrackRow(PlaylistItem item) : INotifyPropertyChanged
         if (Cached != cached) { Cached = cached; PropertyChanged?.Invoke(this, new(nameof(Cached))); }
         if (CacheLabel != label) { CacheLabel = label; PropertyChanged?.Invoke(this, new(nameof(CacheLabel))); }
         if (CacheTone != tone) { CacheTone = tone; PropertyChanged?.Invoke(this, new(nameof(CacheTone))); }
+        SetCacheStatusKnown(true);
+    }
+
+    internal void SetCacheStatusKnown(bool known)
+    {
+        if (CacheStatusKnown == known) return;
+        CacheStatusKnown = known;
+        PropertyChanged?.Invoke(this, new(nameof(CacheStatusKnown)));
     }
 }
 
@@ -68,6 +77,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private readonly ITrackImportSource favorites;
     private readonly LibraryImport importer;
     private readonly DispatcherTimer cacheTimer;
+    private bool libraryVisible;
     private bool readingCache;
     private int cacheDirty;
     private int historyVersion;
@@ -150,7 +160,6 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         playback.Downloads.RetryFailed();
         Notify(nameof(CachePaused));
     }
-    private IReadOnlySet<TrackRef> cached = new HashSet<TrackRef>();
     public CancellationToken Closing => lifetime.Token;
 
     public int Volume
@@ -206,7 +215,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
 
     private void OnHistoryChanged() => ui.BeginInvoke(async () =>
     {
-        if (lifetime.IsCancellationRequested) return;
+        if (!libraryVisible || lifetime.IsCancellationRequested) return;
         try { await RefreshHistoryAsync(); }
         catch (OperationCanceledException) { }
         catch { Report("读取播放历史失败。"); }
@@ -229,10 +238,31 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         return RefreshHistoryAsync();
     }
 
+    internal void SetLibraryVisible(bool visible)
+    {
+        libraryVisible = visible;
+        if (!visible)
+        {
+            cacheTimer.Stop();
+            historyVersion++;
+            if (Session is not null)
+                foreach (var row in Rows) row.SetCacheStatusKnown(false);
+            return;
+        }
+
+        StartCacheRefresh();
+        OnHistoryChanged();
+    }
+
+    private void StartCacheRefresh()
+    {
+        if (libraryVisible && !lifetime.IsCancellationRequested) cacheTimer.Start();
+    }
+
     private void CacheChanged()
     {
         if (Interlocked.Exchange(ref cacheDirty, 1) == 0)
-            ui.BeginInvoke(() => { if (!lifetime.IsCancellationRequested) cacheTimer.Start(); });
+            ui.BeginInvoke(StartCacheRefresh);
     }
 
     private async void ReadCacheState(object? sender, EventArgs e)
@@ -241,18 +271,19 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         cacheTimer.Stop();
         Interlocked.Exchange(ref cacheDirty, 0);
         var session = Session;
+        var rows = Rows;
         Notify(nameof(CachePaused));
-        if (session is null || lifetime.IsCancellationRequested) return;
+        if (!libraryVisible || session is null || rows.Count == 0 || lifetime.IsCancellationRequested) return;
+        var ct = accountScope.Token;
         readingCache = true;
         try
         {
-            var tracks = await cache.CachedTracksAsync(session.Account.Uid, Closing);
-            if (Session != session) return;
-            cached = tracks;
-            foreach (var row in Rows) row.Update(cached.Contains(row.Item.Track), playback.Downloads.StateOf(row.Item.Track));
+            var tracks = await cache.CachedTracksAsync(session.Account.Uid, rows.Select(row => row.Item.Track).ToArray(), ct);
+            if (!libraryVisible || Rows != rows || ct.IsCancellationRequested) return;
+            foreach (var row in rows) row.Update(tracks.Contains(row.Item.Track), playback.Downloads.StateOf(row.Item.Track));
         }
         catch (OperationCanceledException) { }
-        catch { Report("读取缓存状态失败。"); }
+        catch { if (libraryVisible && Rows == rows && !ct.IsCancellationRequested) Report("读取缓存状态失败。"); }
         finally { readingCache = false; }
     }
 
@@ -271,7 +302,6 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         Session = next;
         playback.SetAccount(next);
         Notify(nameof(ActiveAccount));
-        cached = new HashSet<TrackRef>();
         SelectPlaylist(Current);
         LastQuery = "";
         SetResults([], 0, 0);
@@ -305,15 +335,12 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         int version = ++libraryVersion;
         var session = Session;
         var lists = await library.ListAsync(Closing);
-        var hits = session is null ? new HashSet<TrackRef>()
-            : await cache.CachedTracksAsync(session.Account.Uid, Closing);
         if (version != libraryVersion || Session != session) return;
         var id = select ?? Current?.Id ?? Playlist.DefaultId;
         foreach (var old in Playlists)
             playback.UpdatePlaylist(old.Id, lists.FirstOrDefault(p => p.Id == old.Id));
         Playlists = lists;
         playback.Downloads.SyncMembers(lists.SelectMany(p => p.Items).Select(i => i.Track));
-        cached = hits;
         Notify(nameof(Playlists));
         SelectPlaylist(lists.FirstOrDefault(p => p.Id == id) ?? lists.FirstOrDefault());
     }
@@ -341,11 +368,12 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         var currentTrack = Playback.Item?.Track;
         foreach (var row in Rows)
         {
-            row.Update(cached.Contains(row.Item.Track), playback.Downloads.StateOf(row.Item.Track));
+            if (Session is null) row.Update(false, null);
             row.SetCurrent(currentTrack is not null && row.Item.Track == currentTrack);
         }
         Notify(nameof(LibraryPage));
         Notify(nameof(Rows));
+        StartCacheRefresh();
     }
 
     private void ApplyCurrent()
@@ -456,19 +484,26 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public async Task CacheAsync(TrackRow row)
     {
         var account = RequireAccount();
+        var ct = accountScope.Token;
+        var track = row.Item.Track;
         Report("正在缓存 · " + row.Title);
-        playback.Downloads.Retry(row.Item.Track);
-        var source = await playback.Downloads.PrepareAsync(account, row.Item.Track, accountScope.Token);
+        playback.Downloads.Retry(track);
+        var source = await playback.Downloads.PrepareAsync(account, track, ct);
         if (!source.OfflineAllowed) throw new GatewayException(FailureKind.Denied, "来源仅允许在线播放。");
-        await RefreshAsync();
-        Report(cached.Contains(row.Item.Track) ? "缓存已完成。" : "磁盘空间不足，缓存已暂停。");
+        var tracks = await cache.CachedTracksAsync(account.Account.Uid, [track], ct);
+        ct.ThrowIfCancellationRequested();
+        StartCacheRefresh();
+        Report(tracks.Contains(track) ? "缓存已完成。" : "磁盘空间不足，缓存已暂停。");
     }
 
     public async Task ClearAsync(TrackRow row)
     {
+        var account = RequireAccount();
+        var ct = accountScope.Token;
         playback.Downloads.Suppress(row.Item.Track);
-        await cache.ClearAsync(RequireAccount().Account.Uid, row.Item.Track, accountScope.Token);
-        await RefreshAsync();
+        await cache.ClearAsync(account.Account.Uid, row.Item.Track, ct);
+        ct.ThrowIfCancellationRequested();
+        StartCacheRefresh();
         Report("已清除缓存。");
     }
 

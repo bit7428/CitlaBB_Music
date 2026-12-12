@@ -80,6 +80,36 @@ public sealed class StorageBehaviorTests : IDisposable
     }
 
     [Fact]
+    public async Task CachePageMatchesOnlyRequestedPartsGrantedToTheAccountWithAFile()
+    {
+        var store = await Store();
+        await store.SaveAsync(new AccountSession(new(22, "第二账号", false), "{}"), default);
+        var anotherPart = new PlaylistItem(new(item.Track.Bvid, item.Track.Part + 1), "备用");
+        var outsidePage = new PlaylistItem(new("BVoutside"), "其他页");
+        var missing = new PlaylistItem(new("BVmissing"), "文件丢失");
+        foreach (var track in new[] { item, anotherPart, outsidePage, missing })
+            await store.AddAsync(Playlist.DefaultId, track, default);
+        await store.SaveAsync(11, item.Track, audio, Download, default);
+        await store.SaveAsync(22, anotherPart.Track, audio with { Cid = 24 }, Download, default);
+        await store.SaveAsync(11, outsidePage.Track, audio, Download, default);
+        await store.SaveAsync(11, missing.Track, audio, Download, default);
+        string path;
+        using (var lease = await store.OpenAsync(11, missing.Track, null, default))
+            path = lease!.Path;
+        File.Delete(path);
+
+        IAudioCacheStore cache = store;
+        var request = new[] { item.Track, anotherPart.Track, missing.Track, item.Track };
+        Assert.Equal(item.Track, Assert.Single(await cache.CachedTracksAsync(11, request, default)));
+        Assert.Equal(anotherPart.Track, Assert.Single(await cache.CachedTracksAsync(22, request, default)));
+        Assert.Empty(await cache.CachedTracksAsync(11, [], default));
+
+        var acrossBatches = Enumerable.Range(1, 256).Select(i => new TrackRef($"BVabsent{i}"))
+            .Append(item.Track).ToArray();
+        Assert.Equal(item.Track, Assert.Single(await cache.CachedTracksAsync(11, acrossBatches, default)));
+    }
+
+    [Fact]
     public async Task StartupRepairsMissingIndexedAudioAndInterruptedFiles()
     {
         var store = await Store();

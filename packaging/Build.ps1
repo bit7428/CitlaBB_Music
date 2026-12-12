@@ -27,6 +27,7 @@ try {
     foreach ($item in $required) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $item))) { throw "Missing file: $item" }
     }
+    & (Join-Path $PSScriptRoot 'New-VlcPluginCache.ps1') -VlcDirectory (Join-Path $stage 'libvlc\win-x64')
     if (Get-ChildItem $stage -Recurse -File | Where-Object { $_.Name -match '^(xunit|testhost|MusicPlayer\.Tests|Microsoft\.TestPlatform)' }) {
         throw 'Unexpected test files in the release.'
     }

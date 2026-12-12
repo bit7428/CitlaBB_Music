@@ -34,6 +34,7 @@ public partial class MainWindow : Window
         DataContext = model;
         tray = new TrayController(this, RestoreMain, ExitPlayer);
         model.PropertyChanged += ModelPropertyChanged;
+        IsVisibleChanged += (_, _) => model.SetLibraryVisible(IsVisible);
         Loaded += (_, _) => UpdateViewChrome();
     }
 
@@ -336,7 +337,7 @@ public partial class MainWindow : Window
     }
     private void CacheRow(object sender, RoutedEventArgs e)
     {
-        if (((Button)sender).DataContext is TrackRow row)
+        if (((Button)sender).DataContext is TrackRow { CacheStatusKnown: true } row)
             Run(() => row.Cached ? model.ClearAsync(row) : model.CacheAsync(row));
     }
     private void RemoveRow(object sender, RoutedEventArgs e)

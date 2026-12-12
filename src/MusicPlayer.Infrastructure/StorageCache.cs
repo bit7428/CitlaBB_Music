@@ -114,6 +114,47 @@ public sealed partial class LocalStore
             return tracks;
         }, ct);
 
+    public Task<IReadOnlySet<TrackRef>> CachedTracksAsync(long uid, IReadOnlyCollection<TrackRef> requested, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (requested.Count == 0)
+            return Task.FromResult<IReadOnlySet<TrackRef>>(new HashSet<TrackRef>());
+
+        var tracks = requested.Distinct().ToArray();
+        return Work<IReadOnlySet<TrackRef>>(db =>
+        {
+            var cached = new HashSet<TrackRef>();
+            foreach (var batch in tracks.Chunk(128))
+            {
+                ct.ThrowIfCancellationRequested();
+                var parameters = new object[1 + 2 * batch.Length];
+                var values = new string[batch.Length];
+                parameters[0] = uid;
+                for (int i = 0; i < batch.Length; i++)
+                {
+                    int bvid = 1 + 2 * i;
+                    parameters[bvid] = batch[i].Bvid;
+                    parameters[bvid + 1] = batch[i].Part;
+                    values[i] = $"($p{bvid},$p{bvid + 1})";
+                }
+
+                // Keep the small set of requested tracks on the outside of the indexed joins.
+                using var command = Command(db, null, $"""
+                    WITH requested(Bvid,Part) AS (VALUES {string.Join(",", values)})
+                    SELECT t.Bvid,t.Part,g.FileId FROM requested r CROSS JOIN Tracks t CROSS JOIN AccountAudio g
+                    WHERE t.Bvid=r.Bvid AND t.Part=r.Part AND g.AccountUid=$p0 AND g.TrackId=t.Id
+                    """, parameters);
+                using var reader = command.ExecuteReader();
+                while (reader.Read())
+                {
+                    var track = new TrackRef(reader.GetString(0), reader.GetInt32(1));
+                    if (!cached.Contains(track) && File.Exists(AudioPath(reader.GetString(2)))) cached.Add(track);
+                }
+            }
+            return cached;
+        }, ct);
+    }
+
     public Task<CacheLease?> OpenAsync(long uid, TrackRef track, AudioSpec? spec, CancellationToken ct) =>
         Work<CacheLease?>(db =>
         {
