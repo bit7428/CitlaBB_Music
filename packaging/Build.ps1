@@ -27,6 +27,11 @@ try {
     foreach ($item in $required) {
         if (-not (Test-Path -LiteralPath (Join-Path $stage $item))) { throw "Missing file: $item" }
     }
+    # The short-lived process also releases native plugins that LibVLC keeps loaded after scanning.
+    $shellName = if ($PSVersionTable.PSEdition -eq 'Core') { 'pwsh.exe' } else { 'powershell.exe' }
+    $cacheGenerator = Join-Path $PSScriptRoot 'New-VlcPluginCache.ps1'
+    & (Join-Path $PSHOME $shellName) -NoLogo -NoProfile -NonInteractive -File $cacheGenerator -VlcDirectory (Join-Path $stage 'libvlc\win-x64')
+    if ($LASTEXITCODE -ne 0) { throw 'LibVLC plugin cache generation failed.' }
     if (Get-ChildItem $stage -Recurse -File | Where-Object { $_.Name -match '^(xunit|testhost|MusicPlayer\.Tests|Microsoft\.TestPlatform)' }) {
         throw 'Unexpected test files in the release.'
     }

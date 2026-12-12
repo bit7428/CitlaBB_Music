@@ -58,6 +58,13 @@ public interface IAudioCacheStore
 {
     Task<IReadOnlySet<TrackRef>> CachedTracksAsync(long uid, CancellationToken ct) =>
         Task.FromResult<IReadOnlySet<TrackRef>>(new HashSet<TrackRef>());
+    async Task<IReadOnlySet<TrackRef>> CachedTracksAsync(long uid, IReadOnlyCollection<TrackRef> requested, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        if (requested.Count == 0) return new HashSet<TrackRef>();
+        var cached = await CachedTracksAsync(uid, ct).ConfigureAwait(false);
+        return requested.Where(cached.Contains).ToHashSet();
+    }
     Task<CacheLease?> OpenAsync(long uid, TrackRef track, AudioSpec? spec, CancellationToken ct);
     Task SaveAsync(long uid, TrackRef track, AudioSource source, Func<Stream, CancellationToken, Task> download, CancellationToken ct);
     Task ClearAsync(long uid, TrackRef track, CancellationToken ct);

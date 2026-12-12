@@ -38,6 +38,23 @@ dotnet run --project src/MusicPlayer.Desktop
 
 打包脚本使用 `dotnet publish -c Release -r win-x64 --self-contained true`，从新的暂存目录打包，检查原生依赖、排除测试程序集并输出 SHA-256。可用 `-Compiler` 指定 ISCC.exe。输出为 `artifacts\MusicPlayer-Setup.exe`。版本开发在功能分支完成，先写回归测试，通过后合并至 `main`。独立测试项目保留回归用例，安装包包含运行文件和许可声明。来源适配器通过 `ITrackImportSource` 接入统一的批量入单事务，当前提供 B 站收藏夹。 [第三方组件声明](THIRD-PARTY-NOTICES.md)
 
+## 1.7.1 性能优化
+
+Windows x64 安装包使用随包的 LibVLC 生成插件索引 `plugins.dat`。歌单界面按当前页查询账号可用的音频缓存，隐藏主窗口时暂停界面缓存和历史刷新，恢复窗口时重新读取。后台缓存和播放继续运行。89 项自动测试通过。
+
+在 Windows 11 上，用相同的 LibVLC 3.0.24 插件和合成静音 WAV 做对照。每组启动 3 个独立播放测试进程，每次稳定播放时采样 3 次。表中为测试进程的平均值，内存使用十进制 MB。
+
+| 指标 | 无插件索引 | 有插件索引 |
+| --- | ---: | ---: |
+| 已加载插件 DLL | 321 | 35 |
+| 播放引擎初始化 | 273.4 ms | 73.6 ms |
+| 从初始化到开始播放 | 316.9 ms | 135.5 ms |
+| 专用工作集 | 54.63 MB | 42.70 MB |
+| 总工作集 | 157.00 MB | 124.03 MB |
+| 专用提交量 | 91.87 MB | 62.42 MB |
+
+完整主窗口和悬浮窗在真实音轨下的内存降幅待同条件复测。
+
 ## 1.7 版悬浮控制器
 
 悬浮面板改用进程内的 WinForms 工具窗和系统控件。收起时画一个小按钮或边缘把手，展开后才创建控件。播放进度每秒刷新一次，只在展开播放期间更新。置顶检查仅在悬浮窗显示时运行，发现重叠的桌面窗口后使用 `HWND_TOPMOST` 和 `SWP_NOACTIVATE` 恢复层级。 [Windows 窗口位置与层级](https://learn.microsoft.com/en-us/windows/win32/api/winuser/nf-winuser-setwindowpos)

@@ -278,7 +278,7 @@
                               </Style>
                             </StackPanel.Style>
                             <Button Style="{StaticResource IconButton}" Width="26" Height="26" Tag="{StaticResource IconPlay}" ToolTip="播放" AutomationProperties.Name="播放" Click="PlayRow"/>
-                            <Button Style="{StaticResource IconButton}" Width="26" Height="26" Tag="{StaticResource IconDownload}" ToolTip="缓存或清除缓存" AutomationProperties.Name="缓存或清除缓存" Click="CacheRow"/>
+                            <Button Style="{StaticResource IconButton}" Width="26" Height="26" Tag="{StaticResource IconDownload}" IsEnabled="{Binding CacheStatusKnown}" ToolTip="缓存或清除缓存" AutomationProperties.Name="缓存或清除缓存" Click="CacheRow"/>
                             <Button Style="{StaticResource IconButton}" Width="26" Height="26" Tag="{StaticResource IconTrash}" ToolTip="移除" AutomationProperties.Name="移除" Click="RemoveRow"/>
                           </StackPanel>
                         </Grid>

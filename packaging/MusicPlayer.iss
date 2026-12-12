@@ -4,8 +4,8 @@
 [Setup]
 AppId={{87E5D57C-720E-4C97-887D-41487A0495AB}
 AppName=Citla 音乐播放器
-AppVersion=1.7.0
-VersionInfoVersion=1.7.0.0
+AppVersion=1.7.1
+VersionInfoVersion=1.7.1.0
 DefaultDirName={localappdata}\Programs\Citla Music
 DefaultGroupName=Citla 音乐播放器
 PrivilegesRequired=lowest
