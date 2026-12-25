@@ -15,9 +15,9 @@
         <Grid.RowDefinitions><RowDefinition Height="27"/><RowDefinition Height="18"/><RowDefinition Height="28"/></Grid.RowDefinitions>
         <Grid Grid.Row="0">
           <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="62"/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
-          <TextBlock Grid.Column="0" Text="{Binding CurrentTitle}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding CurrentTitle}"/>
-          <Button Grid.Column="1" Content="主窗口" Command="{Binding RestoreCommand}" ToolTip="恢复主窗口" Margin="5,0,0,0"/>
-          <Button Grid.Column="2" Content="隐藏" Command="{Binding HideCommand}" ToolTip="隐藏悬浮控制器" Margin="5,0,0,0"/>
+          <TextBlock Grid.Column="0" Text="{Binding CurrentTitle}" FontSize="11" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding CurrentTitle}"/>
+          <Button Grid.Column="1" Content="主窗口" FontSize="10" Command="{Binding RestoreCommand}" ToolTip="恢复主窗口" Margin="5,0,0,0"/>
+          <Button Grid.Column="2" Content="隐藏" FontSize="10" Command="{Binding HideCommand}" ToolTip="隐藏悬浮控制器" Margin="5,0,0,0"/>
         </Grid>
         <Grid Grid.Row="1">
           <ProgressBar x:Name="Progress" Minimum="0" Maximum="1" Value="0" Height="3" VerticalAlignment="Center" Foreground="#C9B2FF" Background="#4A3C64"/>
@@ -25,10 +25,10 @@
         </Grid>
         <Grid Grid.Row="2">
           <Grid.ColumnDefinitions><ColumnDefinition Width="56"/><ColumnDefinition Width="56"/><ColumnDefinition Width="56"/><ColumnDefinition Width="86"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
-          <Button Grid.Column="0" Content="上一首" Command="{Binding PreviousCommand}" ToolTip="上一首（快捷键 [）" AutomationProperties.Name="上一首"/>
-          <Button Grid.Column="1" Content="{Binding PauseLabel}" Command="{Binding PauseCommand}" ToolTip="播放或暂停" AutomationProperties.Name="播放或暂停" Margin="4,0,0,0"/>
-          <Button Grid.Column="2" Content="下一首" Command="{Binding NextCommand}" ToolTip="下一首（快捷键 ]）" AutomationProperties.Name="下一首" Margin="4,0,0,0"/>
-          <ComboBox Grid.Column="3" Width="82" Margin="8,0,0,0" ItemsSource="{Binding PlaybackModes}" SelectedItem="{Binding PlaybackMode, Mode=TwoWay}" ToolTip="播放模式"/>
+          <Button Grid.Column="0" Content="上一首" FontSize="10" Command="{Binding PreviousCommand}" ToolTip="上一首（快捷键 [）" AutomationProperties.Name="上一首"/>
+          <Button Grid.Column="1" Content="{Binding PauseLabel}" FontSize="10" Command="{Binding PauseCommand}" ToolTip="播放或暂停" AutomationProperties.Name="播放或暂停" Margin="4,0,0,0"/>
+          <Button Grid.Column="2" Content="下一首" FontSize="10" Command="{Binding NextCommand}" ToolTip="下一首（快捷键 ]）" AutomationProperties.Name="下一首" Margin="4,0,0,0"/>
+          <ComboBox Grid.Column="3" Width="82" FontSize="10" Margin="8,0,0,0" ItemsSource="{Binding PlaybackModes}" SelectedItem="{Binding PlaybackMode, Mode=TwoWay}" ToolTip="播放模式"/>
           <Grid Grid.Column="4" Margin="8,0,0,0">
             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
             <Slider Grid.Column="0" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="播放器音量" VerticalAlignment="Center"/>
