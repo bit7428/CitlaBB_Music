@@ -18,7 +18,7 @@ $build = Join-Path $scratch 'build'
 $project = Join-Path $repo 'src\MusicPlayer.Desktop\MusicPlayer.Desktop.csproj'
 New-Item -ItemType Directory -Path $stage -Force | Out-Null
 try {
-    dotnet publish $project -c Release -r win-x64 --self-contained true --artifacts-path $build -o $stage -p:DebugType=None -p:DebugSymbols=false
+    dotnet publish $project -c Release -r win-x64 --self-contained true --artifacts-path $build -o $stage -m:1 -p:MSBuildEnableWorkloadResolver=false -p:NuGetAudit=false -p:DebugType=None -p:DebugSymbols=false
     if ($LASTEXITCODE -ne 0) { throw 'dotnet publish failed' }
 
     $required = 'MusicPlayer.Desktop.exe','coreclr.dll','PresentationFramework.dll','e_sqlite3.dll',

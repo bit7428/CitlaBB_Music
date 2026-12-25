@@ -212,18 +212,20 @@
                         <TextBlock Text="全选本页" FontSize="10.5" Foreground="#E1D7F0" VerticalAlignment="Center"/>
                       </StackPanel>
                     </Button>
-                    <Border Grid.Column="1" Height="23" Margin="0,0,10,0" Padding="8,0" CornerRadius="5" BorderBrush="#61C9B2FF" BorderThickness="1" Background="{StaticResource AccentSoftBrush}">
+                    <Button Grid.Column="1" Content="全选列表" Style="{StaticResource SmallButton}" Tag="{Binding ElementName=LibraryRows}" Click="SelectEntireList" Padding="7,2" Margin="0,0,8,0" ToolTip="选择当前歌单的全部曲目"/>
+                    <Border Grid.Column="2" Height="23" Margin="0,0,10,0" Padding="8,0" CornerRadius="5" BorderBrush="#61C9B2FF" BorderThickness="1" Background="{StaticResource AccentSoftBrush}">
                       <StackPanel Orientation="Horizontal">
                         <Path Data="{StaticResource IconList}" Fill="{StaticResource Accent}" Stretch="Uniform" Width="11" Height="11" Margin="0,0,5,0"/>
                         <TextBlock Text="{Binding LibraryPage.Items.Count, StringFormat=范围：本页 {0} 首}" FontSize="9.5" Foreground="#E1D3FA" VerticalAlignment="Center"/>
                       </StackPanel>
                     </Border>
-                    <TextBlock Grid.Column="2" x:Name="LibrarySelectionCount" Text="0 / 50 已选" FontSize="10" Foreground="{StaticResource Text3Brush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
-                    <Grid Grid.Column="3" Height="3" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="0,0,0,0">
+                    <TextBlock Grid.Column="3" x:Name="LibrarySelectionCount" Text="0 / 50 已选" FontSize="10" Foreground="{StaticResource Text3Brush}" VerticalAlignment="Center" Margin="0,0,9,0"/>
+                    <Grid Grid.Column="4" Height="3" VerticalAlignment="Center" HorizontalAlignment="Left" Margin="0,0,0,0">
                       <Border Background="{StaticResource TrackBrush}" CornerRadius="2" Height="3" Width="64" HorizontalAlignment="Left"/>
                       <Border x:Name="LibrarySelectionMeterFill" Background="{StaticResource Accent}" CornerRadius="2" Height="3" Width="0" HorizontalAlignment="Left"/>
                     </Grid>
                     <StackPanel Grid.Column="5" Orientation="Horizontal">
+                      <Button Content="播放选中" Style="{StaticResource SmallButton}" Click="PlaySelectedLibraryRows" Padding="9,4" Margin="0,0,4,0"/>
                       <Button Content="加入歌单" Style="{StaticResource SmallButton}" Click="CopyLibraryRows" Padding="9,4" Margin="0,0,4,0"/>
                       <Button Style="{StaticResource DangerButton}" Click="RemoveLibraryRows" Padding="9,4" Margin="0,0,4,0">
                         <StackPanel Orientation="Horizontal"><Path Data="{StaticResource IconTrash}" Fill="{StaticResource DangerBrush}" Stretch="Uniform" Width="12" Height="12" Margin="0,0,5,0"/><TextBlock Text="批量移除"/></StackPanel>
@@ -396,7 +398,7 @@
                     <Button Content="加入歌单" Style="{StaticResource SmallButton}" Click="CopySearchRows" Padding="7,2" Margin="4,0,0,0"/>
                   </StackPanel>
                 </Border>
-                <ListBox Grid.Row="2" x:Name="SearchRows" SelectionMode="Extended" ItemsSource="{Binding Hits}"
+                <ListBox Grid.Row="2" x:Name="SearchRows" SelectionMode="Extended" ItemsSource="{Binding Hits}" SelectionChanged="SearchSelectionChanged"
                          AutomationProperties.Name="视频搜索结果" ItemContainerStyle="{StaticResource SearchListItem}">
                   <ListBox.ItemTemplate>
                     <DataTemplate>
@@ -442,11 +444,13 @@
                   <StackPanel Orientation="Horizontal">
                     <Button Content="批量选择" Style="{StaticResource SmallButton}" Tag="{Binding ElementName=HistoryRows}" Click="ToggleBatchSelection" BorderThickness="0" Background="Transparent" Padding="4,2"/>
                     <Button Content="全选本页" Style="{StaticResource SmallButton}" Tag="{Binding ElementName=HistoryRows}" Click="SelectPageRows" BorderThickness="0" Background="Transparent" Padding="4,2" Margin="4,0,0,0"/>
+                    <Button Content="全选列表" Style="{StaticResource SmallButton}" Tag="{Binding ElementName=HistoryRows}" Click="SelectEntireList" Padding="7,2" Margin="4,0,0,0" ToolTip="选择全部播放历史"/>
+                    <Button Content="播放选中" Style="{StaticResource SmallButton}" Click="PlaySelectedHistoryRows" Padding="7,2" Margin="4,0,0,0"/>
                     <Button Content="加入歌单" Style="{StaticResource SmallButton}" Click="CopyHistoryRows" Padding="7,2" Margin="4,0,0,0"/>
                     <Button Content="删除记录" Style="{StaticResource DangerButton}" Click="DeleteHistoryRows" Padding="9,2" Margin="4,0,0,0"/>
                   </StackPanel>
                 </Border>
-                <ListBox Grid.Row="1" x:Name="HistoryRows" SelectionMode="Extended" ItemsSource="{Binding HistoryPage.Items}"
+                <ListBox Grid.Row="1" x:Name="HistoryRows" SelectionMode="Extended" ItemsSource="{Binding HistoryPage.Items}" SelectionChanged="HistorySelectionChanged"
                          AutomationProperties.Name="播放历史" ItemContainerStyle="{StaticResource HistoryListItem}">
                   <ListBox.ItemTemplate>
                     <DataTemplate>

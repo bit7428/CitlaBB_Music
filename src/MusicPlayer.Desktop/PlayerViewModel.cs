@@ -105,6 +105,18 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     private Task volumeWrite = Task.CompletedTask;
     private int volume = 100;
     private int libraryVersion, searchVersion, accountVersion;
+    private readonly SelectionState librarySelection = new();
+    private readonly SelectionState historySelection = new();
+    private readonly SelectionState searchSelection = new();
+    private readonly SelectCurrentPageCommand selectCurrentPage;
+    private readonly SelectEntireListCommand selectEntireLibrary;
+    private readonly SelectEntireListCommand selectEntireHistory;
+    private readonly ClearSelectionCommand clearLibrarySelection;
+    private readonly ClearSelectionCommand clearHistorySelection;
+    private readonly BatchAddTracksToPlaylistCommand batchAddCommand;
+    private readonly BatchRemoveTracksCommand batchRemoveCommand;
+    private readonly BatchPlayTracksCommand batchPlayCommand;
+    private PlaybackMode playbackMode = PlaybackMode.Forward;
 
     public PlayerViewModel(IPlaylistRepository library, IAccountSessionStore accounts,
         IAudioCacheStore cache, IBilibiliGateway gateway, PlaybackController playback, Dispatcher ui,
@@ -123,6 +135,14 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         this.history = history;
         this.favorites = favorites;
         importer = new(library);
+        selectCurrentPage = new(librarySelection);
+        selectEntireLibrary = new(librarySelection);
+        selectEntireHistory = new(historySelection);
+        clearLibrarySelection = new(librarySelection);
+        clearHistorySelection = new(historySelection);
+        batchAddCommand = new(library);
+        batchRemoveCommand = new(library, history);
+        batchPlayCommand = new(playback);
         cacheTimer = new DispatcherTimer(DispatcherPriority.Background, ui) { Interval = TimeSpan.FromMilliseconds(250) };
         cacheTimer.Tick += ReadCacheState;
         playback.Downloads.Changed += CacheChanged;
@@ -153,6 +173,10 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public string PauseLabel { get; private set; } = "继续";
     public bool HasTrack { get; private set; }
     public bool CanSkip { get; private set; }
+    public PlaybackMode PlaybackMode => playbackMode;
+    public SelectionState LibrarySelection => librarySelection;
+    public SelectionState HistorySelection => historySelection;
+    public SelectionState SearchSelection => searchSelection;
     public PlaybackStatus Playback { get; private set; } = new(null, false, false, "");
     public bool CachePaused => playback.Downloads.WritesPaused;
     public void ResumeDownloads()
@@ -227,6 +251,12 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         var page = await history.ReadHistoryPageAsync(requestedHistoryPage, Closing);
         if (version != historyVersion) return;
         requestedHistoryPage = page.Number;
+        new SelectCurrentPageCommand(historySelection).State.SetContext("history", page.Number, page.Total);
+        if (historySelection.ListSelection.Count > 0)
+        {
+            var all = await history.HistoryAsync(Closing);
+            historySelection.ReconcileList(all.Select(entry => HistoryKey(entry.Id)));
+        }
         if (page.Number == HistoryPage.Number && page.Total == HistoryPage.Total && page.Items.SequenceEqual(HistoryPage.Items)) return;
         HistoryPage = page;
         Notify(nameof(HistoryPage));
@@ -355,6 +385,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
             Notify(nameof(LibraryQuery));
         }
         ShowLibraryPage(changed ? 1 : LibraryPage.Number);
+        librarySelection.ReconcileList((Current?.Items ?? []).Select(TrackKey));
         Notify(nameof(Current));
         Notify(nameof(CanDelete));
     }
@@ -362,6 +393,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public void ShowLibraryPage(int page)
     {
         LibraryPage = PlaylistPage.Read(Current?.Items ?? [], libraryQuery, page);
+        librarySelection.SetContext(LibraryContextKey, LibraryPage.Number, LibraryPage.Total);
         Rows = LibraryPage.Items.Select(t => new TrackRow(t)).ToArray();
         for (int index = 0; index < Rows.Count; index++)
             Rows[index].SetNumber((LibraryPage.Number - 1) * ListPage<PlaylistItem>.Size + index + 1);
@@ -407,6 +439,7 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
         Hits = hits;
         Page = page;
         Pages = pages;
+        searchSelection.SetContext($"search:{LastQuery}", page, pages * 20);
         Notify(nameof(Hits)); Notify(nameof(PageLabel));
         Notify(nameof(CanPreviousPage)); Notify(nameof(CanNextPage));
     }
@@ -517,7 +550,122 @@ public sealed class PlayerViewModel : INotifyPropertyChanged, IDisposable
     public Task PreviousAsync() => playback.PreviousAsync();
     public Task SetPausedAsync(bool paused) => playback.SetPausedAsync(paused);
     public void Pause() => playback.PauseOrResume();
-    public void Mode(PlaybackMode mode) => playback.ChangeMode(mode);
+    public void Mode(PlaybackMode mode)
+    {
+        playbackMode = mode;
+        playback.ChangeMode(mode);
+        Notify(nameof(PlaybackMode));
+    }
+
+    public void SelectCurrentLibraryPage() => selectCurrentPage.Execute(
+        LibraryPage.Items.Select(TrackKey), LibraryPage.Number, LibraryPage.Total, LibraryContextKey);
+
+    public void CaptureLibraryPageSelection(IEnumerable<PlaylistItem> items)
+    {
+        librarySelection.SetContext(LibraryContextKey, LibraryPage.Number, LibraryPage.Total);
+        librarySelection.SetPage(items.Select(TrackKey));
+    }
+
+    public void CaptureHistoryPageSelection(IEnumerable<HistoryEntry> items)
+    {
+        historySelection.SetContext("history", HistoryPage.Number, HistoryPage.Total);
+        historySelection.SetPage(items.Select(entry => HistoryKey(entry.Id)));
+    }
+
+    public void CaptureSearchPageSelection(IEnumerable<SearchHit> items)
+    {
+        searchSelection.SetContext($"search:{LastQuery}", Page, Hits.Count);
+        searchSelection.SetPage(items.Select(hit => $"track:{hit.Bvid}:1"));
+    }
+
+    public void SelectCurrentHistoryPage() => new SelectCurrentPageCommand(historySelection).Execute(
+        HistoryPage.Items.Select(entry => HistoryKey(entry.Id)), HistoryPage.Number, HistoryPage.Total, "history");
+
+    public Task<bool> SelectEntireLibraryAsync() => selectEntireLibrary.ExecuteAsync(
+        _ => Task.FromResult<IReadOnlyCollection<string>>((Current?.Items ?? []).Select(TrackKey).ToArray()),
+        LibraryContextKey, LibraryPage.Number, LibraryPage.Total, Closing);
+
+    public Task<bool> SelectEntireHistoryAsync() => selectEntireHistory.ExecuteAsync(
+        async ct => (await history.HistoryAsync(ct)).Select(entry => HistoryKey(entry.Id)).ToArray(),
+        "history", HistoryPage.Number, HistoryPage.Total, Closing);
+
+    public void ClearLibrarySelection() => clearLibrarySelection.Execute();
+    public void ClearHistorySelection() => clearHistorySelection.Execute();
+    public void ClearSearchSelection() => searchSelection.Clear();
+
+    public async Task BatchAddSelectedAsync(Guid target, SelectionScope scope = SelectionScope.List)
+    {
+        var keys = scope == SelectionScope.List ? librarySelection.ListSelection : librarySelection.PageSelection;
+        var items = (Current?.Items ?? []).Where(item => keys.Contains(TrackKey(item))).ToArray();
+        var result = await batchAddCommand.ExecuteAsync(target, items, Closing);
+        await RefreshAsync();
+        Report($"新增 {result.Added} 首，已加入 {result.Duplicates} 首。");
+    }
+
+    public async Task BatchAddSearchSelectedAsync(Guid target)
+    {
+        var keys = searchSelection.PageSelection;
+        var items = Hits.Where(hit => keys.Contains($"track:{hit.Bvid}:1"))
+            .Select(hit => new PlaylistItem(new(hit.Bvid), hit.Title)).ToArray();
+        var result = await batchAddCommand.ExecuteAsync(target, items, Closing);
+        await RefreshAsync();
+        Report($"新增 {result.Added} 首，已加入 {result.Duplicates} 首。");
+    }
+
+    public async Task BatchAddHistorySelectedAsync(Guid target, SelectionScope scope = SelectionScope.Page)
+    {
+        IReadOnlyList<HistoryEntry> source = scope == SelectionScope.List
+            ? await history.HistoryAsync(Closing)
+            : HistoryPage.Items;
+        var keys = scope == SelectionScope.List ? historySelection.ListSelection : historySelection.PageSelection;
+        var items = source.Where(entry => keys.Contains(HistoryKey(entry.Id))).Select(entry => entry.Item).ToArray();
+        var result = await batchAddCommand.ExecuteAsync(target, items, Closing);
+        await RefreshAsync();
+        Report($"新增 {result.Added} 首，已加入 {result.Duplicates} 首。");
+    }
+
+    public async Task BatchRemoveSelectedAsync(SelectionScope scope = SelectionScope.List)
+    {
+        if (Current is not { } current) return;
+        var keys = scope == SelectionScope.List ? librarySelection.ListSelection : librarySelection.PageSelection;
+        var tracks = current.Items.Where(item => keys.Contains(TrackKey(item))).Select(item => item.Track).ToArray();
+        await batchRemoveCommand.ExecutePlaylistAsync(current.Id, tracks, Closing);
+        await RefreshAsync(current.Id);
+        ClearLibrarySelection();
+    }
+
+    public async Task BatchDeleteHistoryAsync(SelectionScope scope = SelectionScope.List)
+    {
+        var keys = scope == SelectionScope.List ? historySelection.ListSelection : historySelection.PageSelection;
+        var ids = keys.Select(key => key.StartsWith("history:", StringComparison.Ordinal)
+                && long.TryParse(key["history:".Length..], out var id) ? id : -1)
+            .Where(id => id >= 0).Distinct().ToArray();
+        await batchRemoveCommand.ExecuteHistoryAsync(ids, Closing);
+        await RefreshHistoryAsync();
+        ClearHistorySelection();
+    }
+
+    public Task BatchPlaySelectedAsync(SelectionScope scope = SelectionScope.List)
+    {
+        if (Current is not { } current) return Task.CompletedTask;
+        var keys = scope == SelectionScope.List ? librarySelection.ListSelection : librarySelection.PageSelection;
+        return batchPlayCommand.ExecuteAsync(current, current.Items.Where(item => keys.Contains(TrackKey(item))), Closing);
+    }
+
+    public async Task BatchPlayHistorySelectedAsync(SelectionScope scope = SelectionScope.Page)
+    {
+        IReadOnlyList<HistoryEntry> source = scope == SelectionScope.List
+            ? await history.HistoryAsync(Closing)
+            : HistoryPage.Items;
+        var keys = scope == SelectionScope.List ? historySelection.ListSelection : historySelection.PageSelection;
+        var items = source.Where(entry => keys.Contains(HistoryKey(entry.Id))).Select(entry => entry.Item).ToArray();
+        if (items.Length == 0) return;
+        await batchPlayCommand.ExecuteAsync(new Playlist(Guid.NewGuid(), "播放历史", items), items, Closing);
+    }
+
+    private string LibraryContextKey => $"playlist:{Current?.Id}:query:{libraryQuery}";
+    private static string TrackKey(PlaylistItem item) => $"track:{item.Track.Bvid}:{item.Track.Part}";
+    private static string HistoryKey(long id) => $"history:{id}";
 
     private void OnPlayback(PlaybackStatus state) => ui.BeginInvoke(() =>
     {
