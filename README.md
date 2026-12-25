@@ -38,6 +38,11 @@ dotnet run --project src/MusicPlayer.Desktop
 
 打包脚本使用 `dotnet publish -c Release -r win-x64 --self-contained true`，从新的暂存目录打包，检查原生依赖、排除测试程序集并输出 SHA-256。可用 `-Compiler` 指定 ISCC.exe。输出为 `artifacts\MusicPlayer-Setup.exe`。版本开发在功能分支完成，先写回归测试，通过后合并至 `main`。独立测试项目保留回归用例，安装包包含运行文件和许可声明。来源适配器通过 `ITrackImportSource` 接入统一的批量入单事务，当前提供 B 站收藏夹。 [第三方组件声明](THIRD-PARTY-NOTICES.md)
 
+## 1.8.1 悬浮控制器布局修正
+
+- 恢复 1.7.1 的紧凑悬浮布局，默认显示 38×38 星形按钮，悬停或点击后展开约 362×105 控制面板。
+- 展开面板保留上一首、播放/暂停、下一首、独立音量和主窗口操作，并加入正序循环、反序循环、随机循环、单曲循环切换。
+
 ## 1.8.0 悬浮控制器与列表选择
 
 - 悬浮控制器改为 WPF 非激活工具窗，使用 `WS_EX_TOOLWINDOW`、`WS_EX_NOACTIVATE` 和 `HWND_TOPMOST` 定期恢复置顶，不占用任务栏和 Alt+Tab 列表。

@@ -1,34 +1,41 @@
 <Window x:Class="MusicPlayer.Desktop.FloatingWindow"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-        Title="Citla · 悬浮控制器" Width="460" Height="78" MinWidth="360" MinHeight="64"
+        Title="Citla · 悬浮播放器" Width="38" Height="38" MinWidth="38" MinHeight="38"
         WindowStyle="None" ResizeMode="NoResize" ShowInTaskbar="False" Topmost="True"
         ShowActivated="False" Background="#211A30" Foreground="#F5F1FF"
         UseLayoutRounding="True" SnapsToDevicePixels="True">
-  <Border BorderBrush="#4A3C64" BorderThickness="1" CornerRadius="10" Padding="10,7">
+  <Border BorderBrush="#4A3C64" BorderThickness="1" CornerRadius="7" Padding="0">
     <Grid>
-      <Grid.ColumnDefinitions>
-        <ColumnDefinition Width="*" MinWidth="120"/>
-        <ColumnDefinition Width="Auto"/>
-        <ColumnDefinition Width="Auto"/>
-        <ColumnDefinition Width="Auto"/>
-        <ColumnDefinition Width="Auto"/>
-        <ColumnDefinition Width="Auto"/>
-        <ColumnDefinition Width="Auto"/>
-      </Grid.ColumnDefinitions>
-      <StackPanel Grid.Column="0" VerticalAlignment="Center" Margin="0,0,10,0">
-        <TextBlock Text="播放中" FontSize="9" Foreground="#C9B2FF"/>
-        <TextBlock Text="{Binding CurrentTitle}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" ToolTip="{Binding CurrentTitle}"/>
-      </StackPanel>
-      <Button Grid.Column="1" Content="上一首" Command="{Binding PreviousCommand}" ToolTip="上一首（快捷键 [）" AutomationProperties.Name="上一首"/>
-      <Button Grid.Column="2" Content="{Binding PauseLabel}" Command="{Binding PauseCommand}" ToolTip="播放或暂停" AutomationProperties.Name="播放或暂停" Margin="4,0,0,0"/>
-      <Button Grid.Column="3" Content="下一首" Command="{Binding NextCommand}" ToolTip="下一首（快捷键 ]）" AutomationProperties.Name="下一首" Margin="4,0,0,0"/>
-      <ComboBox Grid.Column="4" Width="86" Margin="8,0,0,0" ItemsSource="{Binding PlaybackModes}" SelectedItem="{Binding PlaybackMode, Mode=TwoWay}" ToolTip="播放模式"/>
-      <Slider Grid.Column="5" Width="72" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="播放器音量" VerticalAlignment="Center" Margin="8,0,0,0"/>
-      <StackPanel Grid.Column="6" Orientation="Horizontal" Margin="8,0,0,0">
-        <Button Content="主窗口" Command="{Binding RestoreCommand}" ToolTip="恢复主窗口"/>
-        <Button Content="隐藏" Command="{Binding HideCommand}" ToolTip="隐藏悬浮控制器" Margin="4,0,0,0"/>
-      </StackPanel>
+      <Grid x:Name="CompactView" Background="#211A30" ToolTip="展开悬浮播放器">
+        <Path Data="M19,2 L22,11 L31,14 L22,17 L19,26 L16,17 L7,14 L16,11 Z"
+              Fill="#C9B2FF" Stretch="Uniform" Width="21" Height="21" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+      </Grid>
+      <Grid x:Name="ExpandedView" Visibility="Collapsed" Margin="10,7">
+        <Grid.RowDefinitions><RowDefinition Height="27"/><RowDefinition Height="18"/><RowDefinition Height="28"/></Grid.RowDefinitions>
+        <Grid Grid.Row="0">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="62"/><ColumnDefinition Width="44"/></Grid.ColumnDefinitions>
+          <TextBlock Grid.Column="0" Text="{Binding CurrentTitle}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding CurrentTitle}"/>
+          <Button Grid.Column="1" Content="主窗口" Command="{Binding RestoreCommand}" ToolTip="恢复主窗口" Margin="5,0,0,0"/>
+          <Button Grid.Column="2" Content="隐藏" Command="{Binding HideCommand}" ToolTip="隐藏悬浮控制器" Margin="5,0,0,0"/>
+        </Grid>
+        <Grid Grid.Row="1">
+          <ProgressBar x:Name="Progress" Minimum="0" Maximum="1" Value="0" Height="3" VerticalAlignment="Center" Foreground="#C9B2FF" Background="#4A3C64"/>
+          <TextBlock x:Name="Timeline" Text="0:00 / —" FontSize="9" Foreground="#A193B5" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+        </Grid>
+        <Grid Grid.Row="2">
+          <Grid.ColumnDefinitions><ColumnDefinition Width="56"/><ColumnDefinition Width="56"/><ColumnDefinition Width="56"/><ColumnDefinition Width="86"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions>
+          <Button Grid.Column="0" Content="上一首" Command="{Binding PreviousCommand}" ToolTip="上一首（快捷键 [）" AutomationProperties.Name="上一首"/>
+          <Button Grid.Column="1" Content="{Binding PauseLabel}" Command="{Binding PauseCommand}" ToolTip="播放或暂停" AutomationProperties.Name="播放或暂停" Margin="4,0,0,0"/>
+          <Button Grid.Column="2" Content="下一首" Command="{Binding NextCommand}" ToolTip="下一首（快捷键 ]）" AutomationProperties.Name="下一首" Margin="4,0,0,0"/>
+          <ComboBox Grid.Column="3" Width="82" Margin="8,0,0,0" ItemsSource="{Binding PlaybackModes}" SelectedItem="{Binding PlaybackMode, Mode=TwoWay}" ToolTip="播放模式"/>
+          <Grid Grid.Column="4" Margin="8,0,0,0">
+            <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="30"/></Grid.ColumnDefinitions>
+            <Slider Grid.Column="0" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" ToolTip="播放器音量" VerticalAlignment="Center"/>
+            <TextBlock Grid.Column="1" Text="{Binding Volume, StringFormat={}{0}%}" FontSize="9" Foreground="#C9B2FF" HorizontalAlignment="Right" VerticalAlignment="Center"/>
+          </Grid>
+        </Grid>
+      </Grid>
     </Grid>
   </Border>
 </Window>
