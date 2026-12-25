@@ -209,7 +209,7 @@ public partial class MainWindow : Window
         mediaPanel?.Dispose();
         tray.Dispose();
         exiting = true;
-        floating?.Dispose();
+        floating?.Close();
         floating = null;
     }
 
