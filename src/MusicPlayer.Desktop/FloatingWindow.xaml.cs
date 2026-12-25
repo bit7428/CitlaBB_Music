@@ -1,8 +1,9 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
-using System.Windows.Interop;
+using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
 using System.Windows.Threading;
 using MusicPlayer.Application;
@@ -13,40 +14,52 @@ namespace MusicPlayer.Desktop;
 
 public sealed partial class FloatingWindow : Window
 {
+    private const double CompactWidth = 38, CompactHeight = 38, ExpandedWidth = 362, ExpandedHeight = 105;
     private readonly PlayerViewModel model;
     private readonly FloatingControlViewModel controls;
-    private readonly Action restoreMain;
+    private readonly DispatcherTimer hoverTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private readonly DispatcherTimer layeringTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private readonly DispatcherTimer progressTimer = new() { Interval = TimeSpan.FromSeconds(1) };
+    private bool compact = true;
     private bool dragging;
 
     public FloatingWindow(PlayerViewModel model, Action restoreMain, Action exitPlayer, Action<Func<Task>> run)
     {
         this.model = model;
-        this.restoreMain = restoreMain;
         controls = new(model, restoreMain, Hide, exitPlayer, run);
         DataContext = controls;
         InitializeComponent();
-        layeringTimer.Tick += (_, _) => RecoverLayering();
         SourceInitialized += (_, _) => ApplyNativeStyle();
-        MouseLeftButtonDown += (_, e) =>
+        MouseEnter += (_, _) => ScheduleHover(expand: true);
+        MouseLeave += (_, _) => ScheduleHover(expand: false);
+        MouseLeftButtonDown += HandleMouseDown;
+        hoverTimer.Tick += (_, _) =>
         {
-            if (e.OriginalSource is System.Windows.Controls.Button or System.Windows.Controls.ComboBox) return;
-            dragging = true;
-            try { DragMove(); } catch (InvalidOperationException) { }
-            dragging = false;
+            hoverTimer.Stop();
+            if (IsMouseOver && compact) Present(false);
+            else if (!IsMouseOver && !compact) Present(true);
         };
-        Closed += (_, _) => layeringTimer.Stop();
+        layeringTimer.Tick += (_, _) => RecoverLayering();
+        progressTimer.Tick += (_, _) => RefreshTimeline();
+        model.PropertyChanged += PlaybackChanged;
+        Closed += (_, _) =>
+        {
+            model.PropertyChanged -= PlaybackChanged;
+            hoverTimer.Stop();
+            layeringTimer.Stop();
+            progressTimer.Stop();
+        };
     }
 
     public void PlaceNear(nint mainWindow)
     {
         var work = System.Windows.Forms.Screen.FromHandle(mainWindow).WorkingArea;
         var dpi = VisualTreeHelper.GetDpi(this);
-        Width = Math.Clamp(460d, 360d, 460d);
-        Height = Math.Clamp(78d, 64d, 84d);
-        Left = work.Right / dpi.DpiScaleX - Width - 20;
-        Top = work.Bottom / dpi.DpiScaleY - Height - 20;
-        EnsureTopmost();
+        Width = CompactWidth;
+        Height = CompactHeight;
+        Left = work.Right / dpi.DpiScaleX - Width - 22;
+        Top = work.Bottom / dpi.DpiScaleY - Height - 22;
+        Present(true);
     }
 
     protected override void OnContentRendered(EventArgs e)
@@ -54,6 +67,62 @@ public sealed partial class FloatingWindow : Window
         base.OnContentRendered(e);
         EnsureTopmost();
         layeringTimer.Start();
+        progressTimer.Start();
+    }
+
+    private void HandleMouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left || e.OriginalSource is Button or ComboBox or Slider) return;
+        if (compact)
+        {
+            Present(false);
+            e.Handled = true;
+            return;
+        }
+        dragging = true;
+        try { DragMove(); } catch (InvalidOperationException) { }
+        dragging = false;
+        e.Handled = true;
+    }
+
+    private void ScheduleHover(bool expand)
+    {
+        hoverTimer.Stop();
+        if (dragging || (expand && !compact) || (!expand && compact)) return;
+        hoverTimer.Interval = expand ? TimeSpan.FromMilliseconds(150) : TimeSpan.FromMilliseconds(750);
+        hoverTimer.Start();
+    }
+
+    private void Present(bool collapsed)
+    {
+        hoverTimer.Stop();
+        var centerX = Left + Width / 2;
+        var centerY = Top + Height / 2;
+        compact = collapsed;
+        Width = collapsed ? CompactWidth : ExpandedWidth;
+        Height = collapsed ? CompactHeight : ExpandedHeight;
+        Left = centerX - Width / 2;
+        Top = centerY - Height / 2;
+        CompactView.Visibility = collapsed ? Visibility.Visible : Visibility.Collapsed;
+        ExpandedView.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
+        EnsureTopmost();
+    }
+
+    private void PlaybackChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(PlayerViewModel.Playback) or nameof(PlayerViewModel.Volume)) || compact) return;
+        if (e.PropertyName == nameof(PlayerViewModel.Playback))
+        {
+            RefreshTimeline();
+        }
+    }
+
+    private void RefreshTimeline()
+    {
+        if (compact) return;
+        var timeline = model.ReadTimeline();
+        Timeline.Text = $"{PlaybackScrubber.FormatTime(timeline.PositionMs)} / {(timeline.DurationMs > 0 ? PlaybackScrubber.FormatTime(timeline.DurationMs) : "—")}";
+        Progress.Value = timeline.DurationMs > 0 ? Math.Clamp((double)timeline.PositionMs / timeline.DurationMs, 0, 1) : 0;
     }
 
     private void ApplyNativeStyle()
@@ -77,8 +146,7 @@ public sealed partial class FloatingWindow : Window
     private void EnsureTopmost()
     {
         var hwnd = new WindowInteropHelper(this).Handle;
-        if (hwnd == 0) return;
-        SetWindowPos(hwnd, TopmostWindow, 0, 0, 0, 0, KeepPosition | KeepSize | NoActivateFlag);
+        if (hwnd != 0) SetWindowPos(hwnd, TopmostWindow, 0, 0, 0, 0, KeepPosition | KeepSize | NoActivateFlag);
     }
 
     private void RecoverLayering()
@@ -94,8 +162,7 @@ public sealed partial class FloatingWindow : Window
             if ((style & TopmostStyle) == 0) break;
             if (!IsWindowVisible(candidate) || GetWindow(candidate, OwnerWindow) != 0) continue;
             GetWindowThreadProcessId(candidate, out var candidateProcess);
-            if (candidateProcess == 0 || candidateProcess == ownProcess) continue;
-            if (!GetWindowRect(candidate, out var rect)) continue;
+            if (candidateProcess == 0 || candidateProcess == ownProcess || !GetWindowRect(candidate, out var rect)) continue;
             var bounds = new System.Drawing.Rectangle(rect.Left, rect.Top, rect.Right - rect.Left, rect.Bottom - rect.Top);
             var overlay = new System.Drawing.Rectangle((int)Left, (int)Top, (int)ActualWidth, (int)ActualHeight);
             if (overlay.IntersectsWith(bounds)) { EnsureTopmost(); return; }
@@ -104,9 +171,8 @@ public sealed partial class FloatingWindow : Window
 
     private const int ExtendedStyle = -20, MouseActivate = 0x21;
     private const long ToolWindow = 0x80, NoActivate = 0x08000000, TopmostStyle = 0x8;
-    private const nint TopmostWindow = -1;
+    private const nint TopmostWindow = -1, NoActivateResult = 3;
     private const uint PreviousWindow = 3, OwnerWindow = 4, KeepSize = 1, KeepPosition = 2, NoActivateFlag = 0x10;
-    private const nint NoActivateResult = 3;
 
     [StructLayout(LayoutKind.Sequential)] private struct NativeRect { public int Left, Top, Right, Bottom; }
     [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] private static extern nint GetWindowLongPtr(nint hwnd, int index);
@@ -121,9 +187,7 @@ public sealed partial class FloatingWindow : Window
 internal sealed class FloatingControlViewModel : INotifyPropertyChanged
 {
     private readonly PlayerViewModel model;
-    private readonly Action restore;
-    private readonly Action hide;
-    private readonly Action exit;
+    private readonly Action restore, hide, exit;
     private readonly Action<Func<Task>> run;
     public FloatingControlViewModel(PlayerViewModel model, Action restore, Action hide, Action exit, Action<Func<Task>> run)
     {
@@ -133,11 +197,7 @@ internal sealed class FloatingControlViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
     public string CurrentTitle => model.CurrentTitle == "尚未播放" ? "未播放歌曲" : model.CurrentTitle;
     public string PauseLabel => model.PauseLabel;
-    public int Volume
-    {
-        get => model.Volume;
-        set => model.Volume = value;
-    }
+    public int Volume { get => model.Volume; set => model.Volume = value; }
     public IReadOnlyList<string> PlaybackModes { get; } = ["正序循环", "反序循环", "随机循环", "单曲循环"];
     public string PlaybackMode
     {
@@ -153,7 +213,7 @@ internal sealed class FloatingControlViewModel : INotifyPropertyChanged
     private void NotifyAll() { foreach (var name in new[] { nameof(CurrentTitle), nameof(PauseLabel), nameof(PlaybackMode), nameof(Volume) }) PropertyChanged?.Invoke(this, new(name)); }
 }
 
-internal sealed class RelayCommand(Action execute) : System.Windows.Input.ICommand
+internal sealed class RelayCommand(Action execute) : ICommand
 {
     public event EventHandler? CanExecuteChanged { add { } remove { } }
     public bool CanExecute(object? parameter) => true;
